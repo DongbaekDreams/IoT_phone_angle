@@ -112,7 +112,7 @@ class FederationOps(context: Context) {
     ): String {
         if (!workflow.status().ready) {
             throw TransportException(
-                "Not enough pose trials yet. Collect your ★ poses (+ light cover) first.",
+                "Not enough pose trials yet. Collect your ★ poses first.",
             )
         }
         if (models.load(ModelSlot.LOCAL_BASELINE) == null) {

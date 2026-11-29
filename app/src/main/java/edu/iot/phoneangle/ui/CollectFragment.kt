@@ -119,11 +119,11 @@ class CollectFragment : Fragment(), Refreshable {
             val card = cards[pose] ?: continue
             val primary = pose in primaryPoses
             val n = status.perPose[pose] ?: 0
-            val want = if (primary) PoseWorkflow.MIN_PRIMARY else PoseWorkflow.MIN_COVER
+            val limit = if (primary) PoseWorkflow.MIN_PRIMARY else PoseWorkflow.MAX_COVER
             card.poseCount.text = getString(
                 if (primary) R.string.collect_count_primary else R.string.collect_count_cover,
                 n,
-                want,
+                limit,
             )
         }
     }

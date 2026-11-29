@@ -47,10 +47,9 @@ class PoseWorkflow(context: Context) {
     fun status(role: ClientRole = settings.clientRole): DataStatus {
         val counts = dataset.countByPose(role)
         val training = settings.trainingPoses()
-        val needed = PhonePose.entries.mapNotNull { pose ->
-            val want = if (pose in training) MIN_PRIMARY else MIN_COVER
+        val needed = training.mapNotNull { pose ->
             val have = counts[pose] ?: 0
-            if (have < want) pose to (want - have) else null
+            if (have < MIN_PRIMARY) pose to (MIN_PRIMARY - have) else null
         }
         val trainable = training.sumOf { StableSplit.trainCount(counts[it] ?: 0) }
         return DataStatus(counts.values.sum(), counts, needed, trainable)
@@ -138,10 +137,10 @@ class PoseWorkflow(context: Context) {
     }
 
     companion object {
-        /** Phase 1 minima: ≥3 per primary pose, ≥1 cover; holdout leaves ≥2 train/pose → 6 usable. */
+        /** Phase 1: ≥3 per ★ pose; other poses are not collected on this phone (max 0). */
         const val MIN_TOTAL_EXAMPLES = 6
         const val MIN_PRIMARY = 3
-        const val MIN_COVER = 1
+        const val MAX_COVER = 0
 
         val DEFAULT_SENSOR_CONFIG = SensorConfig.ALL
 

@@ -27,7 +27,7 @@
     <string name="home_step_sync_todo">On Sync: paste a GitHub token and tap Test connection.</string>
     <string name="home_step_sync_done">Linked via %1$s — open Sync to test or change</string>
     <string name="home_step_collect">Collect poses</string>
-    <string name="home_step_collect_todo">%1$d trials so far — need primary poses + light cover</string>
+    <string name="home_step_collect_todo">%1$d trials so far — need your ★ poses (≥3 each)</string>
     <string name="home_step_collect_done">%1$d trials — coverage looks good</string>
     <string name="home_step_train">Train local baseline</string>
     <string name="home_step_train_todo">Open Model → tap Train local baseline</string>
@@ -127,18 +127,18 @@
 
     <!-- Collect -->
     <string name="collect_status">%1$s · %2$d trials total</string>
-    <string name="collect_status_detail">Local train (★): %1$d across your 3 poses · Cover (eval-only): %2$d · Usable for training: %3$d</string>
+    <string name="collect_status_detail">Local train (★): %1$d across your 3 poses · Other poses: %2$d (max 0) · Usable for training: %3$d</string>
     <string name="collect_guidance_done">Coverage looks good. Add more trials if you want a stronger model.</string>
     <string name="collect_guidance_need">Still needed: %1$s</string>
     <string name="collect_tap_section">Tap a pose to record · long-press to clear trials</string>
     <string name="collect_count_primary">★ %1$d saved (min %2$d)</string>
-    <string name="collect_count_cover">cover %1$d saved (min %2$d)</string>
+    <string name="collect_count_cover">other %1$d saved (max %2$d)</string>
     <string name="collect_delete_title">Clear “%1$s” trials?</string>
     <string name="collect_delete_none">No trials saved for this pose yet.</string>
     <string name="collect_delete_confirm">Delete %1$d “%2$s” trial(s) on this phone? This cannot be undone.</string>
     <string name="collect_delete_confirm_action">Delete</string>
     <string name="collect_deleted">Deleted %1$d “%2$s” trial(s)</string>
-    <string name="collect_legend">★ = main poses for this phone. Only face-down and upside-down use a get-ready countdown.</string>
+    <string name="collect_legend">★ = poses this phone trains on. Other poses: leave at 0 (the other nationality covers them). Only face-down and upside-down use a get-ready countdown.</string>
     <string name="collect_matches_now">Gravity match (not the ML model)</string>
     <string name="collect_ready_title">Get ready: %1$s</string>
     <string name="collect_ready_detail">Flip into position… recording in %1$d</string>
