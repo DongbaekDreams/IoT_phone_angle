@@ -92,6 +92,18 @@ data class EvaluationReport(
     val confusion: Array<IntArray>,
     val classes: List<PhonePose>,
 ) {
+    /**
+     * Macro-F1 only over poses that appear in the eval set.
+     * Full [macroF1] averages all model classes (zeros for poses this phone never held out),
+     * which is why a phone with only its 3 ★ poses can show ~100% accuracy and ~50% F1.
+     */
+    val supportedMacroF1: Float
+        get() {
+            val present = perClass.filter { it.support > 0 }
+            if (present.isEmpty()) return 0f
+            return present.map { it.f1 }.average().toFloat()
+        }
+
     /** Macro-F1 over a pose subset (missing classes count as 0). */
     fun meanF1(poses: Set<PhonePose>): Float {
         if (poses.isEmpty()) return 0f

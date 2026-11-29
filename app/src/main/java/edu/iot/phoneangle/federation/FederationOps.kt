@@ -36,8 +36,16 @@ class FederationOps(context: Context) {
 
     // --- step 2 ------------------------------------------------------------------------
 
-    /** @return a one-line summary of what was sent. */
-    fun sendUpdate(t: FederationTransport): String {
+    data class SendResult(
+        val summary: String,
+        val update: ModelPayload,
+        val baseline: ModelPayload?,
+    ) {
+        val preview: String get() = PayloadPreview.combinedText(PayloadPreview.forUpload(update, baseline))
+    }
+
+    /** @return what was uploaded (for the activity log + on-screen payload demo). */
+    fun sendUpdate(t: FederationTransport): SendResult {
         val local = models.load(ModelSlot.ROUND_LOCAL)
             ?: throw TransportException("Nothing to send yet. Run step 1 first.")
         val status = t.status()
@@ -47,12 +55,23 @@ class FederationOps(context: Context) {
                     "${status.pendingRound}. Run step 1 again.",
             )
         }
-        t.submitUpdate(toPayload(PayloadType.UPDATE, local))
-        val baselineNote = models.load(ModelSlot.LOCAL_BASELINE)?.let { baseline ->
-            t.putBaseline(toPayload(PayloadType.BASELINE, baseline))
+        val update = toPayload(PayloadType.UPDATE, local)
+        t.submitUpdate(update)
+        val baseline = models.load(ModelSlot.LOCAL_BASELINE)?.let { b ->
+            val payload = toPayload(PayloadType.BASELINE, b)
+            t.putBaseline(payload)
+            payload
+        }
+        val baselineNote = if (baseline != null) {
             " Baseline shared too."
-        } ?: " (No local baseline yet - train one in the Model tab to compare later.)"
-        return "Sent round ${local.round} update (${local.trainSampleCount} trials).$baselineNote"
+        } else {
+            " (No local baseline yet - train one in the Model tab to compare later.)"
+        }
+        return SendResult(
+            summary = "Sent round ${local.round} update (${local.trainSampleCount} trials).$baselineNote",
+            update = update,
+            baseline = baseline,
+        )
     }
 
     // --- step 3 ------------------------------------------------------------------------
@@ -88,6 +107,7 @@ class FederationOps(context: Context) {
     fun runMyTurn(
         t: FederationTransport = transport(),
         onProgress: (String) -> Unit = {},
+        onUploaded: (SendResult) -> Unit = {},
         cancelled: () -> Boolean = { false },
     ): String {
         if (!workflow.status().ready) {
@@ -102,7 +122,8 @@ class FederationOps(context: Context) {
         onProgress("Training federated update from global…")
         val trained = trainFromGlobal(t)
         onProgress("Sending round ${trained.bundle.round} update…")
-        sendUpdate(t)
+        val sent = sendUpdate(t)
+        onUploaded(sent)
 
         val started = System.currentTimeMillis()
         var lastNote = ""

@@ -3,9 +3,12 @@ package edu.iot.phoneangle.ui
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -50,6 +53,7 @@ class FederateFragment : Fragment(), Refreshable {
     private val busy = AtomicBoolean(false)
     private val cancelWait = AtomicBoolean(false)
     private var remoteText: String = ""
+    private var lastPayloadPreview: String? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _binding = FragmentFederateBinding.inflate(inflater, container, false)
@@ -85,6 +89,7 @@ class FederateFragment : Fragment(), Refreshable {
         }
 
         binding.runTurnButton.setOnClickListener { runTurn() }
+        binding.showPayloadButton.setOnClickListener { showPayloadDialog(lastPayloadPreview) }
         binding.refreshStatusButton.setOnClickListener { refreshRemoteStatus() }
         binding.settingsButton.setOnClickListener { (activity as? ShellHost)?.openIdentityDialog() }
         binding.getTokenButton.setOnClickListener { openTokenPage() }
@@ -188,6 +193,17 @@ class FederateFragment : Fragment(), Refreshable {
                             }
                         }
                     },
+                    onUploaded = { sent ->
+                        lastPayloadPreview = sent.preview
+                        ActivityLog.add(sent.summary)
+                        activity?.runOnUiThread {
+                            if (_binding != null) {
+                                binding.turnStatus.text = sent.summary
+                                binding.fedLog.text = ActivityLog.text()
+                                showPayloadDialog(sent.preview)
+                            }
+                        }
+                    },
                     cancelled = { cancelWait.get() },
                 )
             }
@@ -250,7 +266,37 @@ class FederateFragment : Fragment(), Refreshable {
     }
 
     private fun stepSend() = runTask {
-        ActivityLog.add(ops.sendUpdate(ops.transport()))
+        val sent = ops.sendUpdate(ops.transport())
+        lastPayloadPreview = sent.preview
+        ActivityLog.add(sent.summary)
+        activity?.runOnUiThread { showPayloadDialog(sent.preview) }
+    }
+
+    private fun showPayloadDialog(preview: String?) {
+        if (_binding == null) return
+        val text = preview ?: getString(R.string.fed_payload_empty)
+        val pad = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics,
+        ).toInt()
+        val body = TextView(requireContext()).apply {
+            setTextIsSelectable(true)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = android.graphics.Typeface.MONOSPACE
+            setPadding(pad, pad, pad, pad)
+            this.text = text
+        }
+        val scroll = ScrollView(requireContext()).apply {
+            addView(body)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.55f).toInt(),
+            )
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.fed_payload_title)
+            .setView(scroll)
+            .setPositiveButton(R.string.fed_payload_continue, null)
+            .show()
     }
 
     private fun stepGetGlobal() = runTask {

@@ -187,6 +187,10 @@
     <string name="fed_turn_button">Run my federated turn</string>
     <string name="fed_turn_running">Working… leave this screen open</string>
     <string name="fed_turn_starting">Starting…</string>
+    <string name="fed_payload_title">Upload payload (demo)</string>
+    <string name="fed_payload_continue">Continue waiting</string>
+    <string name="fed_payload_show">Show last upload payload</string>
+    <string name="fed_payload_empty">No upload yet — run a federated turn first.</string>
     <string name="fed_connection_show">Show connection settings</string>
     <string name="fed_connection_hide">Hide connection settings</string>
     <string name="fed_manual_show">Show manual steps</string>
@@ -307,6 +311,14 @@
     <string name="exp_clear">Clear experiment history</string>
     <string name="exp_failed">Experiment failed: %1$s</string>
     <string name="exp_dataset_line">Pose trials: %1$d · role: %2$s</string>
+    <string name="exp_metric_hint">Macro-F1 averages all 6 poses. Poses this phone never trained on score F1=0, so you can see ~100%% accuracy on your ★ poses and ~50%% overall F1 until federation (or cover data) fills the other half.</string>
+    <string name="exp_matrix_section">Confusion matrices</string>
+    <string name="exp_model_local">Local</string>
+    <string name="exp_model_global">Federated</string>
+    <string name="exp_no_selection">Run an ablation to see matrices here.</string>
+    <string name="exp_no_global">No federated model on this phone yet — run Sync first.</string>
+    <string name="exp_global_note">Federated model uses its trained sensor set (%1$s), scored on this phone\'s holdout.</string>
+    <string name="exp_metrics_line">%1$s · %2$s\ntest %3$.0f%% · macro-F1 %4$.0f%% · F1 on poses with data %5$.0f%%\nn train=%6$d test=%7$d</string>
     <string name="train_sensor_config">Sensor configuration</string>
 
     <!-- Typed word -->

@@ -37,6 +37,13 @@
             app:backgroundTint="@color/accent"
             app:cornerRadius="14dp" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/showPayloadButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/fed_payload_show" />
+
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/fedProgress"
             android:layout_width="match_parent"
