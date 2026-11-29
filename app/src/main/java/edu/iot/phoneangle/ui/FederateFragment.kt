@@ -38,8 +38,7 @@ object ActivityLog {
 }
 
 /**
- * Sync tab - connection settings + one federated pose round (Git or LAN).
- * Federation covers the pose models only.
+ * Sync tab — one-press federated turn (plus optional connection / manual steps).
  */
 class FederateFragment : Fragment(), Refreshable {
 
@@ -49,6 +48,7 @@ class FederateFragment : Fragment(), Refreshable {
     private lateinit var ops: FederationOps
     private val executor = Executors.newSingleThreadExecutor()
     private val busy = AtomicBoolean(false)
+    private val cancelWait = AtomicBoolean(false)
     private var remoteText: String = ""
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
@@ -73,6 +73,18 @@ class FederateFragment : Fragment(), Refreshable {
         binding.githubRepoInput.setText(ops.settings.githubRepo)
         binding.githubTokenInput.setText(ops.settings.githubToken)
 
+        binding.connectionToggle.setOnClickListener {
+            val show = !binding.connectionSection.isVisible
+            binding.connectionSection.isVisible = show
+            binding.connectionToggle.setText(if (show) R.string.fed_connection_hide else R.string.fed_connection_show)
+        }
+        binding.manualToggle.setOnClickListener {
+            val show = !binding.manualSection.isVisible
+            binding.manualSection.isVisible = show
+            binding.manualToggle.setText(if (show) R.string.fed_manual_hide else R.string.fed_manual_show)
+        }
+
+        binding.runTurnButton.setOnClickListener { runTurn() }
         binding.refreshStatusButton.setOnClickListener { refreshRemoteStatus() }
         binding.settingsButton.setOnClickListener { (activity as? ShellHost)?.openIdentityDialog() }
         binding.getTokenButton.setOnClickListener { openTokenPage() }
@@ -95,6 +107,7 @@ class FederateFragment : Fragment(), Refreshable {
     }
 
     override fun onDestroyView() {
+        cancelWait.set(true)
         _binding = null
         super.onDestroyView()
     }
@@ -120,6 +133,7 @@ class FederateFragment : Fragment(), Refreshable {
         binding.fedStatus.text = if (remoteText.isBlank()) local else "$local\n\n$remoteText"
         binding.fedLog.text = ActivityLog.text().ifBlank { getString(R.string.fed_log_empty) }
         setRoundButtonsEnabled(!busy.get())
+        binding.runTurnButton.isEnabled = !busy.get()
     }
 
     private fun saveConnectionFields() {
@@ -130,10 +144,7 @@ class FederateFragment : Fragment(), Refreshable {
     }
 
     private fun openTokenPage() {
-        val uri = Uri.parse(
-            "https://github.com/settings/personal-access-tokens/new",
-        )
-        startActivity(Intent(Intent.ACTION_VIEW, uri))
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/settings/personal-access-tokens/new")))
     }
 
     private fun testConnection() {
@@ -152,6 +163,51 @@ class FederateFragment : Fragment(), Refreshable {
                 binding.testConnectionResult.text = message
                 (activity as? ShellHost)?.refreshChips()
                 refreshRemoteStatus()
+            }
+        }
+    }
+
+    private fun runTurn() {
+        if (!busy.compareAndSet(false, true)) return
+        saveConnectionFields()
+        cancelWait.set(false)
+        binding.fedProgress.isVisible = true
+        binding.runTurnButton.isEnabled = false
+        binding.runTurnButton.setText(R.string.fed_turn_running)
+        setRoundButtonsEnabled(false)
+        binding.turnStatus.setText(R.string.fed_turn_starting)
+        executor.execute {
+            val result = runCatching {
+                ops.runMyTurn(
+                    onProgress = { line ->
+                        ActivityLog.add(line)
+                        activity?.runOnUiThread {
+                            if (_binding != null) {
+                                binding.turnStatus.text = line
+                                binding.fedLog.text = ActivityLog.text()
+                            }
+                        }
+                    },
+                    cancelled = { cancelWait.get() },
+                )
+            }
+            activity?.runOnUiThread {
+                busy.set(false)
+                if (_binding == null) return@runOnUiThread
+                binding.fedProgress.isVisible = false
+                binding.runTurnButton.isEnabled = true
+                binding.runTurnButton.setText(R.string.fed_turn_button)
+                setRoundButtonsEnabled(true)
+                result.onSuccess { msg ->
+                    ActivityLog.add(msg)
+                    binding.turnStatus.text = msg
+                }.onFailure { e ->
+                    val msg = e.message ?: e.javaClass.simpleName
+                    ActivityLog.add(getString(R.string.fed_log_error, msg))
+                    binding.turnStatus.text = msg
+                }
+                (activity as? ShellHost)?.refreshChips()
+                refresh()
             }
         }
     }
@@ -215,7 +271,6 @@ class FederateFragment : Fragment(), Refreshable {
 
     private var statusForAggregate: RemoteStatus? = null
 
-    /** With several phones, aggregating early locks the round, so show who has sent an update first. */
     private fun stepAggregate() = runTask(onSuccess = ::confirmAggregate) {
         statusForAggregate = ops.transport().status()
     }
@@ -253,8 +308,6 @@ class FederateFragment : Fragment(), Refreshable {
         )
     }
 
-    // --- plumbing ----------------------------------------------------------------------
-
     private fun runTask(
         showProgress: Boolean = true,
         onFailure: (() -> Unit)? = null,
@@ -287,6 +340,7 @@ class FederateFragment : Fragment(), Refreshable {
 
     private fun setButtonsEnabled(enabled: Boolean) {
         setRoundButtonsEnabled(enabled)
+        binding.runTurnButton.isEnabled = enabled
         binding.refreshStatusButton.isEnabled = enabled
         binding.testConnectionButton.isEnabled = enabled
     }

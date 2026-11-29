@@ -1,5 +1,6 @@
 package edu.iot.phoneangle.ui
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -9,6 +10,8 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import edu.iot.phoneangle.ExperimentsActivity
 import edu.iot.phoneangle.ProjectSettings
 import edu.iot.phoneangle.R
 import edu.iot.phoneangle.data.PhonePose
@@ -78,7 +81,12 @@ class ModelFragment : Fragment(), Refreshable {
         }
         binding.trainButton.setOnClickListener { runTraining() }
         binding.trainButton.setText(R.string.model_train)
-        binding.modelExplain.setText(R.string.model_explain)
+        binding.ablationsButton.setOnClickListener {
+            startActivity(Intent(ctx, ExperimentsActivity::class.java))
+        }
+
+        val primary = settings.trainingPoses().joinToString(", ") { it.displayName }
+        binding.modelExplain.text = getString(R.string.model_explain_poses, primary)
 
         for (pose in PhonePose.entries) {
             val row = ItemMetricRowBinding.inflate(layoutInflater, binding.liveBars, false)
@@ -101,7 +109,7 @@ class ModelFragment : Fragment(), Refreshable {
     }
 
     override fun onPause() {
-        binding.liveSwitch.isChecked = false
+        _binding?.liveSwitch?.isChecked = false
         super.onPause()
     }
 
@@ -123,17 +131,50 @@ class ModelFragment : Fragment(), Refreshable {
         binding.trainButton.isEnabled = !training.get()
         val role = settings.clientRole
         val status = workflow.status(role)
+        val primary = settings.trainingPoses()
+        val primaryTotal = primary.sumOf { status.perPose[it] ?: 0 }
+        val coverTotal = status.totalTrials - primaryTotal
+        val perPoseLine = primary.joinToString(" · ") { pose ->
+            "${pose.displayName} ${status.perPose[pose] ?: 0}"
+        }
         binding.modelDataStatus.text = when {
             status.totalTrials == 0 -> getString(R.string.model_status_none)
             !status.ready -> getString(R.string.model_status_few_pose, status.trainable, PoseWorkflow.MIN_TOTAL_EXAMPLES)
             else -> getString(R.string.model_status_ready, status.totalTrials)
         }
+        if (status.totalTrials > 0) {
+            binding.modelExplain.text = getString(
+                R.string.model_status_detail,
+                primaryTotal,
+                perPoseLine,
+                coverTotal,
+                status.trainable,
+            ) + "\n\n" + getString(
+                R.string.model_explain_poses,
+                primary.joinToString(", ") { it.displayName },
+            )
+        }
         val baseline = workflow.models.load(ModelSlot.LOCAL_BASELINE)
-        if (baseline == null) showEmptyResults()
-        else executor.execute {
-            val report = workflow.evaluateHoldout(baseline)
-            activity?.runOnUiThread {
-                if (_binding != null) renderPoseResults(baseline, report, baseline.trainSampleCount, report?.sampleCount ?: 0)
+        if (baseline == null) {
+            showEmptyResults()
+        } else {
+            executor.execute {
+                val outcome = runCatching { workflow.evaluateHoldout(baseline) }
+                activity?.runOnUiThread {
+                    if (_binding == null) return@runOnUiThread
+                    outcome.onSuccess { report ->
+                        renderPoseResults(baseline, report, baseline.trainSampleCount, report?.sampleCount ?: 0)
+                    }.onFailure { e ->
+                        binding.resultSummary.text = getString(
+                            R.string.model_results_eval_failed,
+                            e.message ?: e.javaClass.simpleName,
+                        )
+                        binding.perClassContainer.removeAllViews()
+                        binding.confusionTitle.isVisible = false
+                        binding.confusionView.isVisible = false
+                        binding.confusionLegend.isVisible = false
+                    }
+                }
             }
         }
         loadLiveModel()
@@ -141,10 +182,12 @@ class ModelFragment : Fragment(), Refreshable {
 
     private fun runTraining() {
         if (!training.compareAndSet(false, true)) return
+        val config = SensorConfig.entries.getOrElse(binding.sensorConfigSpinner.selectedItemPosition) {
+            PoseWorkflow.DEFAULT_SENSOR_CONFIG
+        }
         binding.trainButton.isEnabled = false
         binding.trainProgress.isVisible = true
         executor.execute {
-            val config = SensorConfig.entries[binding.sensorConfigSpinner.selectedItemPosition]
             val outcome = runCatching { workflow.trainBaseline(config) }
             activity?.runOnUiThread {
                 training.set(false)
@@ -177,18 +220,25 @@ class ModelFragment : Fragment(), Refreshable {
             binding.confusionLegend.isVisible = false
             return
         }
+        val primary = settings.trainingPoses()
+        val primaryF1 = report.meanF1(primary)
+        val otherF1 = report.meanF1(PhonePose.entries.filterNot { it in primary }.toSet())
         binding.resultSummary.text = getString(
-            R.string.model_results_summary,
+            R.string.model_results_summary_split,
             trainN,
             testN,
             bundle.sensorConfig.displayName,
             report.accuracy * 100f,
             report.macroF1 * 100f,
+            primaryF1 * 100f,
+            otherF1 * 100f,
+            settings.clientId,
         )
         for (m in report.perClass) {
             val row = ItemMetricRowBinding.inflate(layoutInflater, binding.perClassContainer, false)
-            row.metricName.text = m.pose.displayName
-            row.metricBar.progress = (m.f1 * 100).toInt()
+            val star = if (m.pose in primary) "★ " else ""
+            row.metricName.text = "$star${m.pose.displayName}"
+            setBar(row.metricBar, (m.f1 * 100).toInt())
             row.metricValue.text = getString(R.string.model_class_value, m.f1 * 100f, m.support)
             binding.perClassContainer.addView(row.root)
         }
@@ -212,7 +262,10 @@ class ModelFragment : Fragment(), Refreshable {
         if (!engine.hasModel) {
             binding.livePose.text = getString(R.string.model_live_no_model)
             binding.liveConfidence.text = ""
-            poseLiveRows.values.forEach { it.metricBar.progress = 0; it.metricValue.text = "" }
+            poseLiveRows.values.forEach {
+                setBar(it.metricBar, 0)
+                it.metricValue.text = ""
+            }
         }
     }
 
@@ -236,7 +289,7 @@ class ModelFragment : Fragment(), Refreshable {
 
     private fun renderPoseLive() {
         if (_binding == null || !engine.hasModel) return
-        val pred = engine.predict()
+        val pred = runCatching { engine.predict() }.getOrNull()
         if (pred == null) {
             binding.livePose.text = getString(R.string.model_live_warming)
             binding.liveConfidence.text = ""
@@ -246,8 +299,13 @@ class ModelFragment : Fragment(), Refreshable {
         binding.liveConfidence.text = getString(R.string.model_live_confidence, pred.confidence * 100f)
         for ((pose, row) in poseLiveRows) {
             val p = pred.probabilities[pose] ?: 0f
-            row.metricBar.progress = (p * 100).toInt()
+            setBar(row.metricBar, (p * 100).toInt())
             row.metricValue.text = getString(R.string.percent_format, p * 100f)
         }
+    }
+
+    private fun setBar(bar: LinearProgressIndicator, value: Int) {
+        bar.isIndeterminate = false
+        bar.setProgressCompat(value.coerceIn(0, 100), false)
     }
 }

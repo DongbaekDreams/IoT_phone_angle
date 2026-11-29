@@ -8,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.GridLayout
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -96,7 +97,16 @@ class CollectFragment : Fragment(), Refreshable {
 
         val role = settings.clientRole
         val status = workflow.status(role)
+        val primaryPoses = settings.trainingPoses()
+        val primaryTotal = primaryPoses.sumOf { status.perPose[it] ?: 0 }
+        val coverTotal = status.totalTrials - primaryTotal
         binding.collectStatus.text = getString(R.string.collect_status, settings.displayLabel(), status.totalTrials)
+        binding.collectStatusDetail.text = getString(
+            R.string.collect_status_detail,
+            primaryTotal,
+            coverTotal,
+            status.trainable,
+        )
         binding.collectGuidance.text = if (status.needed.isEmpty()) {
             getString(R.string.collect_guidance_done)
         } else {
@@ -107,11 +117,13 @@ class CollectFragment : Fragment(), Refreshable {
         }
         for (pose in PhonePose.entries) {
             val card = cards[pose] ?: continue
-            val primary = settings.isTrainingPose(pose)
+            val primary = pose in primaryPoses
             val n = status.perPose[pose] ?: 0
+            val want = if (primary) PoseWorkflow.MIN_PRIMARY else PoseWorkflow.MIN_COVER
             card.poseCount.text = getString(
                 if (primary) R.string.collect_count_primary else R.string.collect_count_cover,
                 n,
+                want,
             )
         }
     }
@@ -134,9 +146,40 @@ class CollectFragment : Fragment(), Refreshable {
             }
             card.root.layoutParams = lp
             card.root.setOnClickListener { onPoseTapped(pose) }
+            card.root.setOnLongClickListener {
+                if (phase == Phase.Idle) promptDeletePose(pose)
+                true
+            }
             binding.poseGrid.addView(card.root)
             cards[pose] = card
         }
+    }
+
+    /** Long-press a pose card → clear that pose's trials on this device (one identity per phone). */
+    private fun promptDeletePose(pose: PhonePose) {
+        val count = workflow.dataset.countByPose(null)[pose] ?: 0
+        if (count == 0) {
+            AlertDialog.Builder(requireContext())
+                .setTitle(pose.displayName)
+                .setMessage(R.string.collect_delete_none)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle(getString(R.string.collect_delete_title, pose.displayName))
+            .setMessage(getString(R.string.collect_delete_confirm, count, pose.displayName))
+            .setPositiveButton(R.string.collect_delete_confirm_action) { _, _ ->
+                val n = workflow.dataset.deletePoseTrials(pose, clientRole = null)
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.collect_deleted, n, pose.displayName),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                refresh()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun updateMatchHighlights() {

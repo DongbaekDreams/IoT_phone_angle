@@ -36,10 +36,15 @@ class ModelStore(context: Context) {
     fun load(slot: ModelSlot): PoseModelBundle? {
         val file = File(rootDir, slot.fileName)
         if (!file.exists()) return null
-        return runCatching { ModelCodec.bundleFromJson(JSONObject(file.readText())) }.getOrNull()
+        val bundle = runCatching { ModelCodec.bundleFromJson(JSONObject(file.readText())) }.getOrNull()
+        if (bundle == null) {
+            // Corrupt / incompatible file — drop it so Model/Results tabs can open cleanly.
+            file.delete()
+        }
+        return bundle
     }
 
-    fun has(slot: ModelSlot): Boolean = File(rootDir, slot.fileName).exists()
+    fun has(slot: ModelSlot): Boolean = load(slot) != null
 
     fun delete(slot: ModelSlot) {
         File(rootDir, slot.fileName).delete()

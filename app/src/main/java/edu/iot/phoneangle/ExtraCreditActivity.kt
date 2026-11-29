@@ -66,8 +66,18 @@ class ExtraCreditActivity : AppCompatActivity() {
         )
         binding.ecTrainStatus.text = when {
             status.queries == 0 -> getString(R.string.model_status_none)
-            !status.ready -> getString(R.string.model_status_few, status.queries, TapWorkflow.MIN_QUERIES)
-            else -> getString(R.string.model_status_ready, status.queries)
+            !status.ready -> getString(
+                R.string.ec_train_need_more,
+                status.queries,
+                TapWorkflow.MIN_QUERIES,
+                status.count(TypedLabel.GOOGLE),
+                TapWorkflow.MIN_PER_TARGET,
+                status.count(TypedLabel.YAHOO),
+                TapWorkflow.MIN_PER_TARGET,
+                status.count(TypedLabel.OTHER),
+                TapWorkflow.MIN_OTHER,
+            )
+            else -> getString(R.string.ec_train_ready, status.queries)
         }
         binding.ecTrainButton.isEnabled = !training.get()
         val hasModel = workflow.models.has()
@@ -122,13 +132,9 @@ class ExtraCreditActivity : AppCompatActivity() {
             pct(r.queryMacroF1),
             pct(r.falseFlagRate),
             r.cvFolds,
+            pct(r.keyAccuracy),
         )
-        metric(R.string.ec_metric_tap_detect, f1(r.tapPrecision, r.tapRecall),
-            getString(R.string.ec_metric_tap_detect_value, pct(r.tapPrecision), pct(r.tapRecall), num(r.idleFalseTapsPerMin)))
-        metric(R.string.ec_metric_row, r.rowAccuracy, pct(r.rowAccuracy))
-        metric(R.string.ec_metric_key, r.keyAccuracy,
-            getString(R.string.ec_metric_key_value, pct(r.keyAccuracy), num(r.meanTapErrorKeys)))
-        if (r.thumbAccuracy.isFinite()) metric(R.string.ec_metric_thumb, r.thumbAccuracy, pct(r.thumbAccuracy))
+        // Headline: query spotting. Exact-key is a weak diagnostic (~10–15% is normal).
         metric(R.string.ec_metric_query, r.queryMacroF1, pct(r.queryMacroF1))
         if (r.liveQueries > 0) {
             metric(
@@ -137,6 +143,12 @@ class ExtraCreditActivity : AppCompatActivity() {
                 getString(R.string.ec_metric_live_value, r.liveCorrect, r.liveQueries, r.liveTargetsFlagged, r.liveTargets),
             )
         }
+        metric(R.string.ec_metric_tap_detect, f1(r.tapPrecision, r.tapRecall),
+            getString(R.string.ec_metric_tap_detect_value, pct(r.tapPrecision), pct(r.tapRecall), num(r.idleFalseTapsPerMin)))
+        metric(R.string.ec_metric_row, r.rowAccuracy, pct(r.rowAccuracy))
+        metric(R.string.ec_metric_key, r.keyAccuracy,
+            getString(R.string.ec_metric_key_value, pct(r.keyAccuracy), num(r.meanTapErrorKeys)))
+        if (r.thumbAccuracy.isFinite()) metric(R.string.ec_metric_thumb, r.thumbAccuracy, pct(r.thumbAccuracy))
 
         binding.ecConfusion.isVisible = true
         binding.ecConfusionLegend.isVisible = true

@@ -13,7 +13,12 @@ class TapWorkflow(context: Context) {
     data class Status(val perClass: Map<TypedLabel, Int>) {
         fun count(label: TypedLabel): Int = perClass[label] ?: 0
         val queries: Int get() = TypedLabel.SNIPPED.sumOf { count(it) }
-        val ready: Boolean get() = queries >= MIN_QUERIES
+        /** Need volume + class coverage so CV can pick thresholds without empty folds. */
+        val ready: Boolean
+            get() = queries >= MIN_QUERIES &&
+                count(TypedLabel.GOOGLE) >= MIN_PER_TARGET &&
+                count(TypedLabel.YAHOO) >= MIN_PER_TARGET &&
+                count(TypedLabel.OTHER) >= MIN_OTHER
     }
 
     /** Label counts from trial headers only (no sample parsing). */
@@ -52,7 +57,9 @@ class TapWorkflow(context: Context) {
     }
 
     companion object {
-        /** ~60% go to train, so this gives the trainer its minimum of 10 train queries. */
-        const val MIN_QUERIES = 20
+        /** Aim for ~40+ queries; docs show solid spotting nearer ~100. */
+        const val MIN_QUERIES = 40
+        const val MIN_PER_TARGET = 8
+        const val MIN_OTHER = 16
     }
 }

@@ -141,9 +141,10 @@ class PoseWorkflow(context: Context) {
     }
 
     companion object {
+        /** Phase 1 minima: ≥3 per primary pose, ≥1 cover; holdout leaves ≥2 train/pose → 6 usable. */
         const val MIN_TOTAL_EXAMPLES = 6
-        const val MIN_PRIMARY = 10
-        const val MIN_COVER = 4
+        const val MIN_PRIMARY = 3
+        const val MIN_COVER = 1
 
         val DEFAULT_SENSOR_CONFIG = SensorConfig.ALL
 

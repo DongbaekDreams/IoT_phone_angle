@@ -35,7 +35,8 @@ class ConfusionMatrixView @JvmOverloads constructor(
     private val ink = ContextCompat.getColor(context, R.color.ink)
 
     fun setMatrix(m: Array<IntArray>) {
-        matrix = m
+        // Only accept square matrices — ragged input would crash onDraw.
+        matrix = if (m.isNotEmpty() && m.all { it.size == m.size }) m else emptyArray()
         requestLayout()
         invalidate()
     }

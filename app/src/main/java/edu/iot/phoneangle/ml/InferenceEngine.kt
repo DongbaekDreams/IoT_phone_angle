@@ -92,6 +92,12 @@ data class EvaluationReport(
     val confusion: Array<IntArray>,
     val classes: List<PhonePose>,
 ) {
+    /** Macro-F1 over a pose subset (missing classes count as 0). */
+    fun meanF1(poses: Set<PhonePose>): Float {
+        if (poses.isEmpty()) return 0f
+        return poses.map { pose -> perClass.find { it.pose == pose }?.f1 ?: 0f }.average().toFloat()
+    }
+
     fun formatConfusion(): String {
         val header = classes.joinToString("\t") { it.shortId.take(6) }
         val rows = confusion.mapIndexed { i, row ->

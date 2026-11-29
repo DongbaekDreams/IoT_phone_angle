@@ -17,7 +17,7 @@
 
     <string name="home_greeting_new">Let’s set up this phone</string>
     <string name="home_greeting_named">Your progress</string>
-    <string name="home_subtitle">Work down the list — each step unlocks the next.</string>
+    <string name="home_subtitle">Order: Collect poses → Model (train local) → Sync (one tap federated) → Results.\nSensor ablations: Model → Sensor ablations.</string>
     <string name="home_checklist_section">Checklist</string>
     <string name="home_next_cta">Next: %1$s</string>
     <string name="home_step_claim">Claim this phone’s slot</string>
@@ -30,10 +30,10 @@
     <string name="home_step_collect_todo">%1$d trials so far — need primary poses + light cover</string>
     <string name="home_step_collect_done">%1$d trials — coverage looks good</string>
     <string name="home_step_train">Train local baseline</string>
-    <string name="home_step_train_todo">Train a pose model that never sees the global model</string>
+    <string name="home_step_train_todo">Open Model → tap Train local baseline</string>
     <string name="home_step_train_done">Local baseline saved</string>
     <string name="home_step_round">Run a federated round</string>
-    <string name="home_step_round_todo">Train from global → send update → aggregate → get global</string>
+    <string name="home_step_round_todo">Open Sync → tap Run my federated turn (other phone does the same)</string>
     <string name="home_step_round_done">A global model is on this phone</string>
     <string name="home_step_compare">Compare models</string>
     <string name="home_step_compare_todo">Pull peer baseline and score local vs global</string>
@@ -126,14 +126,20 @@
     <string name="percent_format">%1$.0f%%</string>
 
     <!-- Collect -->
-    <string name="collect_status">%1$s · %2$d trials on this phone</string>
+    <string name="collect_status">%1$s · %2$d trials total</string>
+    <string name="collect_status_detail">Local train (★): %1$d across your 3 poses · Cover (eval-only): %2$d · Usable for training: %3$d</string>
     <string name="collect_guidance_done">Coverage looks good. Add more trials if you want a stronger model.</string>
     <string name="collect_guidance_need">Still needed: %1$s</string>
-    <string name="collect_tap_section">Tap a pose, then hold still</string>
-    <string name="collect_count_primary">★ %1$d trials</string>
-    <string name="collect_count_cover">%1$d trials</string>
+    <string name="collect_tap_section">Tap a pose to record · long-press to clear trials</string>
+    <string name="collect_count_primary">★ local %1$d / %2$d</string>
+    <string name="collect_count_cover">cover %1$d / %2$d</string>
+    <string name="collect_delete_title">Clear “%1$s” trials?</string>
+    <string name="collect_delete_none">No trials saved for this pose yet.</string>
+    <string name="collect_delete_confirm">Delete %1$d “%2$s” trial(s) on this phone? This cannot be undone.</string>
+    <string name="collect_delete_confirm_action">Delete</string>
+    <string name="collect_deleted">Deleted %1$d “%2$s” trial(s)</string>
     <string name="collect_legend">★ = main poses for this phone. Only face-down and upside-down use a get-ready countdown.</string>
-    <string name="collect_matches_now">Matches now</string>
+    <string name="collect_matches_now">Gravity match (not the ML model)</string>
     <string name="collect_ready_title">Get ready: %1$s</string>
     <string name="collect_ready_detail">Flip into position… recording in %1$d</string>
     <string name="collect_recording_title">Recording: %1$s</string>
@@ -146,18 +152,23 @@
 
     <!-- Model -->
     <string name="model_explain">Train a model on this phone only. It never uses the global model, so it is the fair baseline to compare against.</string>
+    <string name="model_explain_poses">Local-only baseline for %1$s. Trains only on your ★ poses (never uses the federated global). Cover poses are evaluation-only.</string>
     <string name="model_train">Train local baseline</string>
+    <string name="model_ablations">Sensor ablations (technical contribution)</string>
     <string name="model_advanced_show">Advanced: sensor configuration</string>
     <string name="model_advanced_hide">Hide advanced</string>
     <string name="model_sensor_config_help">Pick which sensors the model may use (ablation). Federation uses all sensors, unless an existing global model was built with another setting.</string>
     <string name="model_status_none">No trials yet</string>
     <string name="model_status_few">%1$d trials, need at least %2$d</string>
     <string name="model_status_few_pose">%1$d usable training trials of your ★ poses, need at least %2$d</string>
-    <string name="model_status_ready">%1$d trials, ready to train</string>
+    <string name="model_status_ready">%1$d trials total · ready to train</string>
+    <string name="model_status_detail">Local ★ train pool: %1$d (%2$s) · Cover eval: %3$d · Usable after holdout: %4$d</string>
     <string name="model_results_section">Held-out results</string>
     <string name="model_results_empty">No baseline trained yet.</string>
     <string name="model_results_no_test">Trained on %1$d trials (%2$s). No held-out trials yet, so no accuracy.</string>
     <string name="model_results_summary">Trained on %1$d, tested on %2$d held-out trials (%3$s)\nAccuracy %4$.0f%% · macro-F1 %5$.0f%%</string>
+    <string name="model_results_summary_split">Local-only (%8$s): trained on %1$d, tested on %2$d (%3$s)\nOverall %4$.0f%% · macro-F1 %5$.0f%%\n★ your 3 poses F1 %6$.0f%% · other 3 poses F1 %7$.0f%%</string>
+    <string name="model_results_eval_failed">Could not score the saved model (%1$s). Retrain the baseline.</string>
     <string name="model_train_failed">Training failed: %1$s</string>
     <string name="model_class_value">F1 %1$.0f%% · n=%2$d</string>
     <string name="model_confusion_title">Confusion matrix (rows = true, columns = predicted)</string>
@@ -171,6 +182,15 @@
     <string name="model_live_confidence">Confidence %1$.0f%%</string>
 
     <!-- Federate -->
+    <string name="fed_turn_title">Federated round</string>
+    <string name="fed_turn_explain">One tap on each phone. This trains (including a local baseline if needed), uploads weights, waits for the other phone, aggregates when both are in, and pulls the global model.</string>
+    <string name="fed_turn_button">Run my federated turn</string>
+    <string name="fed_turn_running">Working… leave this screen open</string>
+    <string name="fed_turn_starting">Starting…</string>
+    <string name="fed_connection_show">Show connection settings</string>
+    <string name="fed_connection_hide">Hide connection settings</string>
+    <string name="fed_manual_show">Show manual steps</string>
+    <string name="fed_manual_hide">Hide manual steps</string>
     <string name="fed_connection_section">Link phones</string>
     <string name="fed_mode_git">GitHub</string>
     <string name="fed_mode_lan">LAN</string>
@@ -211,29 +231,39 @@
     <string name="fed_log_aggregated">Aggregated round %1$d from %2$s · held-out %3$s</string>
 
     <!-- Compare -->
-    <string name="compare_title">Local vs peer vs global</string>
+    <string name="compare_title">Local-only vs federated</string>
     <string name="compare_explain">All models are scored on this phone\'s held-out trials, which were never used for training.</string>
+    <string name="compare_explain_poses">This phone is %1$s (★ trains: %2$s). Compare your local-only 3-pose model against a peer\'s complementary 3-pose model and the federated global.</string>
     <string name="compare_local">Local</string>
+    <string name="compare_local_named">Local only (%1$s)</string>
     <string name="compare_peer">Peer</string>
-    <string name="compare_global">Global</string>
+    <string name="compare_global">Federated</string>
     <string name="compare_peer_named">Peer (%1$s)</string>
-    <string name="compare_global_round">Global r%1$d</string>
+    <string name="compare_global_round">Federated r%1$d</string>
+    <string name="compare_global_named">Federated r%1$d (%2$s)</string>
     <string name="compare_missing">not available</string>
     <string name="compare_no_holdout">no held-out data</string>
+    <string name="compare_eval_failed">eval error</string>
     <string name="compare_value">%1$.0f%% (n=%2$d)</string>
-    <string name="compare_verdict_none">Train a baseline and run a federated round to compare.</string>
-    <string name="compare_verdict_need_more">Need both a baseline and a global model to compare.</string>
-    <string name="compare_verdict_global_vs_local">Global vs local baseline: %1$+.1f points</string>
-    <string name="compare_verdict_global_vs_peer">Global vs peer baseline: %1$+.1f points</string>
-    <string name="compare_pull">Get peer baseline and global</string>
+    <string name="compare_per_pose_header">Per pose · local F1 → federated F1</string>
+    <string name="compare_per_pose_value">L %1$.0f%% · F %2$.0f%%</string>
+    <string name="compare_verdict_none">Train a local baseline (Model tab) and pull the federated global to compare.</string>
+    <string name="compare_verdict_need_more">Need both a local baseline and a federated global to compare.</string>
+    <string name="compare_verdict_local_split">Local-only: ★ your 3 poses F1 %1$.0f%% · other 3 F1 %2$.0f%%</string>
+    <string name="compare_verdict_global_split">Federated: ★ your 3 poses F1 %1$.0f%% · other 3 F1 %2$.0f%%</string>
+    <string name="compare_verdict_global_vs_local">Federated vs local-only overall: %1$+.1f points</string>
+    <string name="compare_verdict_global_vs_peer">Federated vs peer baseline: %1$+.1f points</string>
+    <string name="compare_verdict_global_vs_peer_named">Federated vs %1$s: %2$+.1f points</string>
+    <string name="compare_pull">Get peer baseline and federated global</string>
     <string name="compare_publish">Share my results</string>
     <string name="compare_pulling">Pulling…</string>
     <string name="compare_publishing">Sharing metrics…</string>
-    <string name="compare_pulled_global">Pulled global round %1$d.</string>
-    <string name="compare_global_current">Global is up to date.</string>
-    <string name="compare_pulled_peer">Pulled baseline from %1$s.</string>
+    <string name="compare_pulled_global">Pulled federated global round %1$d.</string>
+    <string name="compare_global_current">Federated global is up to date.</string>
+    <string name="compare_pulled_peer">Pulled local-only baseline from %1$s.</string>
     <string name="compare_peer_pick_title">Compare against which phone?</string>
     <string name="compare_peer_choice">%1$s (%2$s, %3$d trials)</string>
+    <string name="compare_peer_choice_poses">%1$s (%2$s, %3$d trials) · trains: %4$s</string>
     <string name="compare_no_peer">No peer baseline published yet.</string>
     <string name="compare_published">Shared metrics for %1$d models (no raw data).</string>
     <string name="compare_confusion_section">Confusion matrix</string>
@@ -348,7 +378,9 @@
     <string name="ec_idle_blurb">Hold and fidget with the phone for about 20 seconds without typing. Used to measure false taps per minute — record a few.</string>
     <string name="ec_idle_open">Record idle</string>
     <string name="ec_train">Train tap model</string>
-    <string name="ec_train_blurb">Learns where taps land on the keyboard from motion, tunes the tap detector, and calibrates the flag threshold on held-out queries (60/20/20 split by query). Local only.</string>
+    <string name="ec_train_blurb">Judge Query spotting / macro-F1 — not Exact key (that stays ~10–15%% even when spotting works). Aim for ~20 google, ~20 yahoo, ~60 other, plus a few idle recordings, same grip. Local only.</string>
+    <string name="ec_train_need_more">Need more data: %1$d/%2$d queries · google %3$d/%4$d · yahoo %5$d/%6$d · other %7$d/%8$d</string>
+    <string name="ec_train_ready">%1$d queries — ready to train (more data still helps)</string>
     <string name="ec_listen_title">Live flagging</string>
     <string name="ec_listen_blurb">Type in a search box on your normal keyboard. When you pause, the taps are matched against google / yahoo vs. other queries. Flagged means the motion matched a blocked stand-in.</string>
     <string name="ec_listen_open">Open live flagging</string>
@@ -359,15 +391,15 @@
     <string name="typed_grip_two_thumbs">Grip: two thumbs</string>
     <string name="typed_grip_one_thumb">Grip: one thumb</string>
     <string name="typed_grip_on_table">Grip: on table</string>
-    <string name="ec_results_summary">Cross-validated (%7$d folds): each of %3$d queries tested once by a model that never saw it\nAccuracy %4$s · macro-F1 %5$s · false flags %6$s of other queries\nDeployed model: %1$d fit · %2$d validation queries</string>
+    <string name="ec_results_summary">Headline = query spotting (not exact key).\nCross-validated (%7$d folds) on %3$d queries: accuracy %4$s · macro-F1 %5$s · false flags %6$s\nExact key %8$s is diagnostic only (~10–15%% expected).\nDeployed model: %1$d fit · %2$d validation</string>
     <string name="ec_results_no_test">Trained on %1$d taps. No test queries yet — collect more.</string>
     <string name="ec_model_detail">%1$d training taps · tap sensitivity %2$.1f · flag margin %3$.1f nats · scoring %4$.2f ms/query</string>
     <string name="ec_metric_tap_detect">Tap detection</string>
     <string name="ec_metric_tap_detect_value">P %1$s · R %2$s · idle false taps/min %3$s</string>
     <string name="ec_metric_row">Keyboard row</string>
-    <string name="ec_metric_key">Exact key</string>
-    <string name="ec_metric_key_value">%1$s · mean error %2$s key widths</string>
-    <string name="ec_metric_query">Query spotting</string>
+    <string name="ec_metric_key">Exact key (diagnostic)</string>
+    <string name="ec_metric_key_value">%1$s · mean error %2$s key widths — low is normal</string>
+    <string name="ec_metric_query">Query spotting (main)</string>
     <string name="ec_model_weights">Evidence weights (picked on validation): thumb side %1$.1f · double-key timing %2$.1f · movement %3$.1f</string>
     <string name="ec_ablation_title">Ablation (test, each with its own validation threshold):</string>
     <string name="ec_ablation_row">%1$s — macro-F1 %2$s · false flags %3$s</string>

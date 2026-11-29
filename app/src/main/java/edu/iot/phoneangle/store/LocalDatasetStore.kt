@@ -91,6 +91,29 @@ class LocalDatasetStore(context: Context) {
         rootDir.listFiles()?.forEach { it.delete() }
     }
 
+    /**
+     * Delete pose trials for [pose]. When [clientRole] is set, only that role's files go;
+     * otherwise every role on this device for that pose is removed.
+     * @return number of trial files deleted
+     */
+    fun deletePoseTrials(pose: PhonePose, clientRole: ClientRole? = null): Int {
+        val files = rootDir.listFiles { f -> f.extension == "json" } ?: return 0
+        var removed = 0
+        for (file in files) {
+            val head = head(file)
+            val taskId = HEAD_TASK.find(head)?.groupValues?.getOrNull(1) ?: continue
+            if (taskId != TrialTask.POSE.id) continue
+            val label = HEAD_LABEL.find(head)?.groupValues?.getOrNull(1) ?: continue
+            if (label != pose.shortId) continue
+            if (clientRole != null) {
+                val role = HEAD_ROLE.find(head)?.groupValues?.getOrNull(1) ?: continue
+                if (role != clientRole.name) continue
+            }
+            if (file.delete()) removed++
+        }
+        return removed
+    }
+
     private fun trialToJson(trial: Trial): JSONObject = JSONObject().apply {
         put("id", trial.id)
         put("label", trial.label)

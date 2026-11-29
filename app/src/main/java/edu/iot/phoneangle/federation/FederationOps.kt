@@ -78,6 +78,70 @@ class FederationOps(context: Context) {
         return saveGlobal(payload)
     }
 
+    /**
+     * One press per phone: ensure a local baseline, train a round update, upload it, then wait
+     * until enough peer updates exist to aggregate (or until a newer global appears) and pull it.
+     *
+     * @param onProgress UI status lines (already localized by the caller if needed)
+     * @param cancelled return true to stop waiting early
+     */
+    fun runMyTurn(
+        t: FederationTransport = transport(),
+        onProgress: (String) -> Unit = {},
+        cancelled: () -> Boolean = { false },
+    ): String {
+        if (!workflow.status().ready) {
+            throw TransportException(
+                "Not enough pose trials yet. Collect your ★ poses (+ light cover) first.",
+            )
+        }
+        if (models.load(ModelSlot.LOCAL_BASELINE) == null) {
+            onProgress("Training local-only baseline…")
+            workflow.trainBaseline(PoseWorkflow.DEFAULT_SENSOR_CONFIG)
+        }
+        onProgress("Training federated update from global…")
+        val trained = trainFromGlobal(t)
+        onProgress("Sending round ${trained.bundle.round} update…")
+        sendUpdate(t)
+
+        val started = System.currentTimeMillis()
+        var lastNote = ""
+        while (!cancelled() && System.currentTimeMillis() - started < TURN_WAIT_MS) {
+            val status = t.status()
+            val note = "Waiting for peers… round ${status.pendingRound}: ${
+                status.pendingClients.joinToString(", ").ifBlank { "nobody yet" }
+            }"
+            if (note != lastNote) {
+                onProgress(note)
+                lastNote = note
+            }
+
+            // Someone else already aggregated — just pull.
+            if (status.latestGlobalRound >= trained.bundle.round) {
+                when (val r = getGlobal(t)) {
+                    is GlobalResult.Updated -> return "Done. Global round ${r.bundle.round} is on this phone."
+                    is GlobalResult.Waiting -> Unit
+                }
+            }
+
+            if (status.pendingClients.size >= MIN_CLIENTS_TO_AGGREGATE) {
+                onProgress("Aggregating ${status.pendingClients.size} updates…")
+                val bundle = aggregate(t)
+                return "Done. Aggregated global round ${bundle.round} from ${bundle.contributors.joinToString(", ")}."
+            }
+
+            Thread.sleep(TURN_POLL_MS)
+        }
+        if (cancelled()) return "Stopped waiting. Your update is uploaded — tap again later to finish."
+        return "Your update is uploaded. Waiting for the other phone — open Sync there and tap the same button."
+    }
+
+    companion object {
+        const val MIN_CLIENTS_TO_AGGREGATE = 2
+        private const val TURN_POLL_MS = 4_000L
+        private const val TURN_WAIT_MS = 3 * 60_000L
+    }
+
     // --- sharing for the Compare tab ---------------------------------------------------
 
     /**

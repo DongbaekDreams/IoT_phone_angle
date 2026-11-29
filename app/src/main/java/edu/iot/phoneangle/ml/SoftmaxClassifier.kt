@@ -21,8 +21,24 @@ class SoftmaxClassifier(
 
     val bias: FloatArray = bias?.copyOf() ?: FloatArray(numClasses)
 
+    init {
+        require(classes.isNotEmpty()) { "Softmax needs at least one class" }
+        require(featureDim > 0) { "featureDim must be positive" }
+        require(this.bias.size == numClasses) {
+            "bias size ${this.bias.size} != class count $numClasses"
+        }
+        require(this.weights.size == numClasses) {
+            "weight rows ${this.weights.size} != class count $numClasses"
+        }
+        require(this.weights.all { it.size == featureDim }) {
+            "every weight row must have featureDim=$featureDim"
+        }
+    }
+
     fun predictProba(features: FloatArray): FloatArray {
-        require(features.size == featureDim)
+        require(features.size == featureDim) {
+            "feature length ${features.size} != model featureDim $featureDim"
+        }
         val logits = FloatArray(numClasses)
         for (c in 0 until numClasses) {
             var sum = bias[c]
