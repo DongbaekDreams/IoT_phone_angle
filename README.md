@@ -146,12 +146,10 @@ tools/           aggregate_from_git.py
 
 | Slot | Training poses (★ primary) |
 |------|----------------------------|
-| canada-class | Screen up, screen down, portrait up |
-| canada-personal | Portrait down, landscape left, landscape right |
-| peru-class | Portrait down, landscape left, landscape right |
-| peru-personal | Screen up, screen down, portrait up |
+| peru-class / peru-personal | Screen up, screen down, portrait up |
+| canada-class / canada-personal | Portrait down, landscape left, landscape right |
 
-Each phone also records a few trials of the other poses so every model can be evaluated on all six. Any same-nationality pair, the two class phones, or all four phones together cover all six poses; canada-class + peru-personal (or canada-personal + peru-class) would duplicate the same half.
+Each phone also records a few trials of the other poses so every model can be evaluated on all six. A Canada + Peru pair covers all six (Class/Personal is only the device slot).
 
 ## Model slots (kept strictly separate)
 

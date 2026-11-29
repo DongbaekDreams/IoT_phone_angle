@@ -131,8 +131,8 @@
     <string name="collect_guidance_done">Coverage looks good. Add more trials if you want a stronger model.</string>
     <string name="collect_guidance_need">Still needed: %1$s</string>
     <string name="collect_tap_section">Tap a pose to record · long-press to clear trials</string>
-    <string name="collect_count_primary">★ local %1$d / %2$d</string>
-    <string name="collect_count_cover">cover %1$d / %2$d</string>
+    <string name="collect_count_primary">★ %1$d saved (min %2$d)</string>
+    <string name="collect_count_cover">cover %1$d saved (min %2$d)</string>
     <string name="collect_delete_title">Clear “%1$s” trials?</string>
     <string name="collect_delete_none">No trials saved for this pose yet.</string>
     <string name="collect_delete_confirm">Delete %1$d “%2$s” trial(s) on this phone? This cannot be undone.</string>
@@ -170,7 +170,7 @@
     <string name="model_results_summary_split">Local-only (%8$s): trained on %1$d, tested on %2$d (%3$s)\nOverall %4$.0f%% · macro-F1 %5$.0f%%\n★ your 3 poses F1 %6$.0f%% · other 3 poses F1 %7$.0f%%</string>
     <string name="model_results_eval_failed">Could not score the saved model (%1$s). Retrain the baseline.</string>
     <string name="model_train_failed">Training failed: %1$s</string>
-    <string name="model_class_value">F1 %1$.0f%% · n=%2$d</string>
+    <string name="model_class_value">F1 %1$.0f%% · holdout n=%2$d</string>
     <string name="model_confusion_title">Confusion matrix (rows = true, columns = predicted)</string>
     <string name="model_live_section">Live test</string>
     <string name="model_live_title">Live prediction</string>

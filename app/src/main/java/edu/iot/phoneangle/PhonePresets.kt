@@ -24,12 +24,14 @@ enum class Nationality(
 /** Maps a nationality + Class/Personal role to the stable federation client id. */
 object PhoneIdentity {
     /**
-     * Poses this phone trains on (non-IID design): within each nationality the Class and
-     * Personal phones get complementary halves of the six poses, so a same-nationality pair
-     * covers all six. Everything else a phone records is evaluation-only.
+     * Poses this phone trains on (non-IID design): split by nationality, not Class/Personal.
+     * Peru → flat up/down + upright; Canada → upside-down + both side poses. A Canada+Peru
+     * pair covers all six. Class vs Personal is only whose device slot it is. Everything else
+     * recorded is evaluation-only.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun trainingPoses(nationality: Nationality, role: ClientRole): Set<PhonePose> =
-        if ((nationality == Nationality.CANADA) == (role == ClientRole.CLIENT_A)) {
+        if (nationality == Nationality.PERU) {
             setOf(PhonePose.SCREEN_UP, PhonePose.SCREEN_DOWN, PhonePose.PORTRAIT_UP)
         } else {
             setOf(PhonePose.PORTRAIT_DOWN, PhonePose.LANDSCAPE_LEFT, PhonePose.LANDSCAPE_RIGHT)

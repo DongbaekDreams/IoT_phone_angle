@@ -119,7 +119,7 @@ class ExperimentStore(context: Context) {
             epochs = epochs,
             notes = notes,
             perClassSummary = report.perClass.joinToString("\n") {
-                "${it.pose.shortId}: F1=${"%.2f".format(it.f1)} n=${it.support}"
+                "${it.pose.shortId}: F1=${"%.2f".format(it.f1)} holdout n=${it.support}"
             },
             confusionText = report.formatConfusion(),
             classes = report.classes.map { it.shortId },

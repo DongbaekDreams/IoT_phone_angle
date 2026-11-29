@@ -15,14 +15,11 @@ import edu.iot.phoneangle.store.LocalDatasetStore
  * - Round-local: warm-started from the global model, saved to [ModelSlot.ROUND_LOCAL].
  * - Evaluation always uses this phone's stable held-out trials ([StableSplit]).
  *
- * Non-IID rule: a phone trains only on its [ProjectSettings.trainingPoses] — within a nationality
- * the class and personal phones get complementary halves of the six poses (canada-class and
- * peru-personal on one half, peru-class and canada-personal on the other). Any same-nationality
- * pair, the two class phones, or all four phones cover all six; canada-class + peru-personal or
- * canada-personal + peru-class would duplicate a half. Anything else a phone records is
- * evaluation-only, so each phone's local model genuinely never sees half the problem and
- * federation has something to add. Trials recorded under the other role (e.g. before the phone's
- * identity was switched) are ignored.
+ * Non-IID rule: a phone trains only on its [ProjectSettings.trainingPoses] — Peru phones
+ * (flat up/down + upright) and Canada phones (upside-down + both side poses). A Canada+Peru
+ * pair covers all six. Anything else a phone records is evaluation-only, so each phone's
+ * local model never sees half the problem and federation has something to add. Trials
+ * recorded under the other role (e.g. before the phone's identity was switched) are ignored.
  */
 class PoseWorkflow(context: Context) {
 

@@ -8,30 +8,28 @@ import org.junit.Test
 
 class PhoneIdentityTest {
 
-    private val setA = setOf(PhonePose.SCREEN_UP, PhonePose.SCREEN_DOWN, PhonePose.PORTRAIT_UP)
+    private val peruSet = setOf(PhonePose.SCREEN_UP, PhonePose.SCREEN_DOWN, PhonePose.PORTRAIT_UP)
+    private val canadaSet = setOf(PhonePose.PORTRAIT_DOWN, PhonePose.LANDSCAPE_LEFT, PhonePose.LANDSCAPE_RIGHT)
 
     @Test
-    fun sameNationality_classAndPersonalAreComplementary() {
-        for (nationality in Nationality.entries) {
-            val cls = PhoneIdentity.trainingPoses(nationality, ClientRole.CLIENT_A)
-            val personal = PhoneIdentity.trainingPoses(nationality, ClientRole.CLIENT_B)
-            assertEquals(3, cls.size)
-            assertEquals(3, personal.size)
-            assertTrue("$nationality sets overlap", cls.intersect(personal).isEmpty())
-            assertEquals(PhonePose.entries.toSet(), cls.union(personal))
+    fun peru_alwaysFlatAndUpright() {
+        for (role in ClientRole.entries) {
+            assertEquals(peruSet, PhoneIdentity.trainingPoses(Nationality.PERU, role))
         }
     }
 
     @Test
-    fun classPhones_areComplementaryAcrossNationalities() {
+    fun canada_alwaysTheOtherThree() {
+        for (role in ClientRole.entries) {
+            assertEquals(canadaSet, PhoneIdentity.trainingPoses(Nationality.CANADA, role))
+        }
+    }
+
+    @Test
+    fun canadaAndPeru_areComplementary() {
         val canada = PhoneIdentity.trainingPoses(Nationality.CANADA, ClientRole.CLIENT_A)
         val peru = PhoneIdentity.trainingPoses(Nationality.PERU, ClientRole.CLIENT_A)
         assertTrue(canada.intersect(peru).isEmpty())
         assertEquals(PhonePose.entries.toSet(), canada.union(peru))
-    }
-
-    @Test
-    fun canadaClass_trainsOnSetA() {
-        assertEquals(setA, PhoneIdentity.trainingPoses(Nationality.CANADA, ClientRole.CLIENT_A))
     }
 }
