@@ -10,6 +10,8 @@ import edu.iot.phoneangle.collection.TrialRecorder
 import edu.iot.phoneangle.data.TouchLabel
 import edu.iot.phoneangle.data.TrialTask
 import edu.iot.phoneangle.databinding.ActivityTypedPlayBinding
+import edu.iot.phoneangle.ml.typed.TapWorkflow
+import edu.iot.phoneangle.ml.typed.TypedLabel
 import edu.iot.phoneangle.ml.typed.TypedWordBank
 import edu.iot.phoneangle.sensors.SensorCollector
 import edu.iot.phoneangle.store.LocalDatasetStore
@@ -28,6 +30,7 @@ class TypedPlayActivity : AppCompatActivity() {
     private lateinit var binding: ActivityTypedPlayBinding
     private lateinit var settings: ProjectSettings
     private lateinit var dataset: LocalDatasetStore
+    private lateinit var workflow: TapWorkflow
     private lateinit var collector: SensorCollector
     private lateinit var sensorThread: HandlerThread
 
@@ -36,7 +39,7 @@ class TypedPlayActivity : AppCompatActivity() {
     private val rng = Random.Default
     private val typed = StringBuilder()
 
-    private var prompt: TypedWordBank.Prompt = TypedWordBank.next(rng)
+    private lateinit var prompt: TypedWordBank.Prompt
     private var completing = false
     private var savedThisSession = 0
     private var gripIndex = 0
@@ -50,6 +53,7 @@ class TypedPlayActivity : AppCompatActivity() {
 
         settings = ProjectSettings(this)
         dataset = LocalDatasetStore(this)
+        workflow = TapWorkflow(this)
         collector = SensorCollector(this) { sample ->
             if (recorder.isRecording) recorder.offer(sample)
         }
@@ -67,6 +71,7 @@ class TypedPlayActivity : AppCompatActivity() {
 
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.keyboard.onKey = ::onKey
+        prompt = nextPrompt(avoid = null)
         showWord()
     }
 
@@ -156,9 +161,16 @@ class TypedPlayActivity : AppCompatActivity() {
 
     private fun nextWord() {
         completing = false
-        prompt = TypedWordBank.next(rng)
+        prompt = nextPrompt(avoid = prompt.word)
         showWord()
         startRecording()
+    }
+
+    /** Bias toward classes that lag the current max; never drop old data, never repeat the last word. */
+    private fun nextPrompt(avoid: String?): TypedWordBank.Prompt {
+        val status = workflow.status()
+        val counts = TypedLabel.SNIPPED.associateWith { status.count(it) }
+        return TypedWordBank.next(rng, counts, avoidWord = avoid)
     }
 
     companion object {

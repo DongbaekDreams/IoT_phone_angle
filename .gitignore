@@ -29,6 +29,13 @@ github_token*
 trials_*.json
 trial_*.json
 
+# Local phone pulls / typed-replay dumps (UUID trial JSONs, tarballs)
+/tools/typed_pull/
+/tools/typed_replay/
+/tools/typed_data.tar
+/tools/*.tar
+/tools/*.tar.gz
+
 # Local server scratch state
 federation.old-*/
 /server/state/

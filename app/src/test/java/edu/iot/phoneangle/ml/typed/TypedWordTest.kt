@@ -7,6 +7,7 @@ import edu.iot.phoneangle.data.TouchLabel
 import edu.iot.phoneangle.data.Trial
 import edu.iot.phoneangle.data.TrialTask
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,16 +31,50 @@ class TypedWordTest {
     }
 
     @Test
-    fun wordBankDrawRates() {
+    fun wordBankDrawRatesBalancedWhenEven() {
         val rng = Random(0)
-        val draws = List(4000) { TypedWordBank.next(rng).label }
+        val even = TypedLabel.SNIPPED.associateWith { 10 }
+        val draws = List(4000) { TypedWordBank.next(rng, even).label }
         val g = draws.count { TypedLabel.fromCollectLabel(it) == TypedLabel.GOOGLE }
         val y = draws.count { TypedLabel.fromCollectLabel(it) == TypedLabel.YAHOO }
-        val hard = draws.count { it in TypedWordBank.HARD_NEGATIVES }
-        assertTrue("g=$g", g in 650..950)
-        assertTrue("y=$y", y in 650..950)
-        assertTrue("hard=$hard", hard in 450..750)
+        val o = draws.count { TypedLabel.fromCollectLabel(it) == TypedLabel.OTHER }
+        assertTrue("g=$g", g in 1100..1550)
+        assertTrue("y=$y", y in 1100..1550)
+        assertTrue("o=$o", o in 1100..1550)
         assertTrue(draws.any { it == "google.com" })
+    }
+
+    @Test
+    fun wordBankBoostsLaggingClassButNotOnly() {
+        val rng = Random(1)
+        val behind = mapOf(
+            TypedLabel.GOOGLE to 5,
+            TypedLabel.YAHOO to 40,
+            TypedLabel.OTHER to 40,
+        )
+        val w = TypedWordBank.classWeights(behind)
+        assertTrue("google weight=${w[TypedLabel.GOOGLE]}", w.getValue(TypedLabel.GOOGLE) > 0.4f)
+        assertTrue(
+            "google capped=${w[TypedLabel.GOOGLE]}",
+            w.getValue(TypedLabel.GOOGLE) <= TypedWordBank.MAX_CLASS_SHARE + 1e-3f,
+        )
+        assertTrue("yahoo still drawn=${w[TypedLabel.YAHOO]}", w.getValue(TypedLabel.YAHOO) > 0.15f)
+        val draws = List(3000) { TypedWordBank.next(rng, behind).label }
+        val g = draws.count { TypedLabel.fromCollectLabel(it) == TypedLabel.GOOGLE }
+        val y = draws.count { TypedLabel.fromCollectLabel(it) == TypedLabel.YAHOO }
+        assertTrue("boosted google=$g", g > 1200)
+        assertTrue("yahoo not zero=$y", y > 300)
+    }
+
+    @Test
+    fun wordBankAvoidsConsecutiveRepeat() {
+        val rng = Random(2)
+        var prev = TypedWordBank.next(rng, emptyMap(), avoidWord = null)
+        repeat(200) {
+            val next = TypedWordBank.next(rng, emptyMap(), avoidWord = prev.word)
+            assertNotEquals(prev.word.lowercase(), next.word.lowercase())
+            prev = next
+        }
     }
 
     @Test

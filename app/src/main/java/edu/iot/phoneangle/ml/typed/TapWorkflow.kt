@@ -59,7 +59,8 @@ class TapWorkflow(context: Context) {
     companion object {
         /** Aim for ~40+ queries; docs show solid spotting nearer ~100. */
         const val MIN_QUERIES = 40
-        const val MIN_PER_TARGET = 8
-        const val MIN_OTHER = 16
+        /** With ~⅓ / ⅓ / ⅓ prompting, keep class floors even. */
+        const val MIN_PER_TARGET = 12
+        const val MIN_OTHER = 12
     }
 }

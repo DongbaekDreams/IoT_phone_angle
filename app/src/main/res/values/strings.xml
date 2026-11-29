@@ -372,13 +372,13 @@
     <string name="ec_section_try">3 · Try it</string>
     <string name="ec_counts">Saved queries: google %1$d · yahoo %2$d · other %3$d · idle recordings %4$d</string>
     <string name="ec_play_title">Search queries</string>
-    <string name="ec_play_blurb">Type each prompt on the training keyboard and tap search. Every key press is recorded as a label (position + time), so every query teaches every letter. Typos are fine — the query is saved as typed. Set your grip in the top right.</string>
+    <string name="ec_play_blurb">Type each prompt on the training keyboard and tap search. Prompts stay mixed (~⅓ each class) and boost whichever label is behind your current max — old trials stay. No back-to-back repeats. Typos are fine. Set your grip in the top right.</string>
     <string name="ec_play_open">Start search queries</string>
     <string name="ec_idle_title">Idle recording</string>
     <string name="ec_idle_blurb">Hold and fidget with the phone for about 20 seconds without typing. Used to measure false taps per minute — record a few.</string>
     <string name="ec_idle_open">Record idle</string>
     <string name="ec_train">Train tap model</string>
-    <string name="ec_train_blurb">Judge Query spotting / macro-F1 — not Exact key (that stays ~10–15%% even when spotting works). Aim for ~20 google, ~20 yahoo, ~60 other, plus a few idle recordings, same grip. Local only.</string>
+    <string name="ec_train_blurb">Judge Query spotting / macro-F1 — not Exact key (that stays ~10–15%% even when spotting works). Play keeps all old data and boosts whichever class lags. Aim for at least ~12 of each, plus idle, same grip. Local only.</string>
     <string name="ec_train_need_more">Need more data: %1$d/%2$d queries · google %3$d/%4$d · yahoo %5$d/%6$d · other %7$d/%8$d</string>
     <string name="ec_train_ready">%1$d queries — ready to train (more data still helps)</string>
     <string name="ec_listen_title">Live flagging</string>
