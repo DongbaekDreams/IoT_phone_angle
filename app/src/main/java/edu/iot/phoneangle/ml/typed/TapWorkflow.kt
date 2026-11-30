@@ -56,6 +56,13 @@ class TapWorkflow(context: Context) {
             if (own == null) " (no local data: using the shared model as-is)." else " (kept this phone's own calibration)."
     }
 
+    /** True when the active model is a share-and-average result, not just this phone's last train. */
+    fun hasFederatedDistinctFromLocal(): Boolean {
+        val local = localOnly.load() ?: return false
+        val active = models.load() ?: return false
+        return active.trainedAtEpochMs != local.trainedAtEpochMs || active.trainTaps != local.trainTaps
+    }
+
     companion object {
         /** Aim for ~40+ queries; docs show solid spotting nearer ~100. */
         const val MIN_QUERIES = 40

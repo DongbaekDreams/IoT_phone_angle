@@ -103,15 +103,13 @@ class GitHubTransport(
         requireConfigured()
         val round = latestRound() + 1
 
-        // Another client may already have aggregated this round.
-        getFile(globalPath(round))?.let { existing ->
-            val global = PayloadCodec.modelFromJson(JSONObject(existing.text))
-            writeLatest(round)
-            return global
-        }
+        // Another client may already have aggregated this round (common when both tap Sync).
+        readExistingGlobal(round)?.let { return it }
 
         val names = listNames(updatesDir(round)).filter { it.endsWith(".json") }
         if (names.isEmpty()) {
+            // Peer may have finished aggregating between our status poll and now.
+            readExistingGlobal(round)?.let { return it }
             val hint = if (round > 1) " (round ${round - 1} is already aggregated)" else ""
             throw TransportException("No updates for round $round yet$hint.")
         }
@@ -125,7 +123,24 @@ class GitHubTransport(
         } catch (e: IllegalArgumentException) {
             throw TransportException(e.message ?: "Aggregation failed", e)
         }
-        putFile(globalPath(round), PayloadCodec.toJson(global).toString(2), "round $round global (${updates.size} clients)")
+        try {
+            putFile(
+                globalPath(round),
+                PayloadCodec.toJson(global).toString(2),
+                "round $round global (${updates.size} clients)",
+            )
+        } catch (e: TransportException) {
+            // Peer won the write race — use their global if it landed.
+            readExistingGlobal(round)?.let { return it }
+            throw e
+        }
+        writeLatest(round)
+        return global
+    }
+
+    private fun readExistingGlobal(round: Int): ModelPayload? {
+        val existing = getFile(globalPath(round)) ?: return null
+        val global = PayloadCodec.modelFromJson(JSONObject(existing.text))
         writeLatest(round)
         return global
     }
@@ -201,8 +216,15 @@ class GitHubTransport(
     }
 
     private fun writeLatest(round: Int) {
+        if (latestRound() >= round) return
         val body = JSONObject().put("round", round).put("updatedAtEpochMs", System.currentTimeMillis())
-        putFile("federation/latest.json", body.toString(2), "latest global round = $round")
+        try {
+            putFile("federation/latest.json", body.toString(2), "latest global round = $round")
+        } catch (e: TransportException) {
+            // Concurrent Sync: the other phone already advanced latest.json.
+            if (latestRound() >= round) return
+            throw e
+        }
     }
 
     // --- Contents API ------------------------------------------------------------------
@@ -261,8 +283,11 @@ class GitHubTransport(
             // Only retry sha races. Other 422s (bad branch, validation) are permanent.
             val msg = apiMessage(r).lowercase()
             val shaRace = (r.code == 409 || r.code == 422) &&
-                (msg.contains("sha") || msg.contains("conflict"))
-            if (shaRace && attempts < 3) continue
+                (msg.contains("sha") || msg.contains("conflict") || msg.contains("is at"))
+            if (shaRace && attempts < 8) {
+                Thread.sleep(150L * attempts)
+                continue
+            }
             failIfBad(r, "write $path")
             return
         }

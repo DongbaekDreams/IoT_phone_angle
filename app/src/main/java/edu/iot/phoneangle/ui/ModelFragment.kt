@@ -1,6 +1,5 @@
 package edu.iot.phoneangle.ui
 
-import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -11,7 +10,6 @@ import android.widget.ArrayAdapter
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import com.google.android.material.progressindicator.LinearProgressIndicator
-import edu.iot.phoneangle.ExperimentsActivity
 import edu.iot.phoneangle.ProjectSettings
 import edu.iot.phoneangle.R
 import edu.iot.phoneangle.data.PhonePose
@@ -81,9 +79,6 @@ class ModelFragment : Fragment(), Refreshable {
         }
         binding.trainButton.setOnClickListener { runTraining() }
         binding.trainButton.setText(R.string.model_train)
-        binding.ablationsButton.setOnClickListener {
-            startActivity(Intent(ctx, ExperimentsActivity::class.java))
-        }
 
         val primary = settings.trainingPoses().joinToString(", ") { it.displayName }
         binding.modelExplain.text = getString(R.string.model_explain_poses, primary)

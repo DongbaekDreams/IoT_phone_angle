@@ -17,7 +17,7 @@
         android:icon="@drawable/ic_nav_federate"
         android:title="@string/nav_sync" />
     <item
-        android:id="@+id/nav_results"
+        android:id="@+id/nav_ablations"
         android:icon="@drawable/ic_nav_compare"
-        android:title="@string/nav_results" />
+        android:title="@string/nav_ablations" />
 </menu>

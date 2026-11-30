@@ -21,8 +21,9 @@ import edu.iot.phoneangle.databinding.ActivityTypedListenBinding
 import edu.iot.phoneangle.databinding.ItemMetricRowBinding
 import edu.iot.phoneangle.ml.typed.KeyboardLayout
 import edu.iot.phoneangle.ml.typed.QueryListener
-import edu.iot.phoneangle.ml.typed.TapModelStore
+import edu.iot.phoneangle.ml.typed.TapModelBundle
 import edu.iot.phoneangle.ml.typed.TapTrainer
+import edu.iot.phoneangle.ml.typed.TapWorkflow
 import edu.iot.phoneangle.ml.typed.TypedLabel
 import edu.iot.phoneangle.ml.typed.TypedWordBank
 import edu.iot.phoneangle.ml.typed.WordSpotter
@@ -49,14 +50,21 @@ class TypedListenActivity : AppCompatActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor()
 
+    /** Active / federated model — drives the on-screen leaning bars. */
     @Volatile
     private var listener: QueryListener? = null
+    /** Local-only model when federated is distinct — scores silently for catch attribution. */
+    @Volatile
+    private var localListener: QueryListener? = null
+    private var dualCompare = false
     private var threshold = WordSpotter.DEFAULT_THRESHOLD
     private val guessRows = linkedMapOf<TypedLabel, ItemMetricRowBinding>()
 
     /** Text submitted with the search key, waiting for the filter's end-of-query verdict. */
     private var pendingSearch: String? = null
     private var lastFlag: TypedLabel? = null
+    private var localCaught: TypedLabel? = null
+    private var globalCaught: TypedLabel? = null
     private val showPendingResults = Runnable {
         pendingSearch?.let { if (lastFlag == null) showResults(it) }
         pendingSearch = null
@@ -114,24 +122,26 @@ class TypedListenActivity : AppCompatActivity() {
         }
         binding.typedInput.doAfterTextChanged { onTextChanged(it?.toString().orEmpty()) }
 
-        // Callbacks arrive on the sensor thread; the listener does all its work there.
+        // Callbacks arrive on the sensor thread; listeners do their work there.
         collector = SensorCollector(this) { sample ->
             listener?.offer(sample)
+            localListener?.offer(sample)
             if (saving) recorder.offer(sample)
         }
 
         loader.execute {
-            val bundle = TapModelStore(this).load()
+            val workflow = TapWorkflow(this)
+            val active = workflow.models.load()
+            val local = workflow.localOnly.load()
+            val dual = workflow.hasFederatedDistinctFromLocal() && local != null && active != null
             main.post {
                 if (isFinishing) return@post
-                if (bundle == null) {
+                if (active == null) {
                     binding.filterChip.setText(R.string.search_filter_untrained)
                     binding.verdict.setText(R.string.search_verdict_untrained)
                     return@post
                 }
-                threshold = bundle.threshold
-                listener = QueryListener(bundle) { event -> main.post { apply(event) } }
-                binding.filterChip.setText(R.string.search_filter_on)
+                installListeners(active = active, local = if (dual) local else null)
             }
         }
 
@@ -141,10 +151,23 @@ class TypedListenActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         listener?.reset()
+        localListener?.reset()
         collector.start(SensorCollector.TAP_SAMPLING_US, Handler(sensorThread.looper))
         if (saving) startTuningRecording()
         main.postDelayed(trimRecording, 5_000L)
         focusKeyboard()
+    }
+
+    private fun installListeners(active: TapModelBundle, local: TapModelBundle?) {
+        threshold = active.threshold
+        dualCompare = local != null
+        listener = QueryListener(active) { event -> main.post { apply(event, fromLocal = false) } }
+        localListener = local?.let { bundle ->
+            QueryListener(bundle) { event -> main.post { apply(event, fromLocal = true) } }
+        }
+        binding.filterChip.setText(
+            if (dualCompare) R.string.search_filter_dual else R.string.search_filter_on,
+        )
     }
 
     override fun onPause() {
@@ -163,13 +186,22 @@ class TypedListenActivity : AppCompatActivity() {
 
     // ---- Filter events -------------------------------------------------------------------
 
-    private fun apply(event: QueryListener.Event) {
+    private fun apply(event: QueryListener.Event, fromLocal: Boolean) {
         if (isFinishing) return
+        // Local listener only contributes catch attribution; UI follows the active/federated model.
+        if (fromLocal) {
+            if (event is QueryListener.Event.Scored && event.flagged) {
+                localCaught = event.result.label
+                if (lastFlag != null) refreshCaughtLabel(event.result.tapCount)
+            }
+            return
+        }
         when (event) {
             is QueryListener.Event.Typing -> {
                 if (event.taps == 1) {
-                    // A new query started: clear the previous verdict.
                     lastFlag = null
+                    localCaught = null
+                    globalCaught = null
                     binding.blockedCard.isVisible = false
                     binding.resultsCard.isVisible = false
                 }
@@ -185,18 +217,71 @@ class TypedListenActivity : AppCompatActivity() {
                 if (binding.debugSwitch.isChecked) showDebug(event)
                 if (event.flagged) {
                     lastFlag = event.result.label
+                    globalCaught = event.result.label
                     showBlocked(event.result.label, event.result.tapCount)
                     binding.verdict.text = getString(
-                        R.string.search_verdict_blocked, event.result.tapCount, event.result.label.displayName,
+                        R.string.search_verdict_blocked_by,
+                        event.result.tapCount,
+                        event.result.label.displayName,
+                        caughtByLabel(),
                     )
                 } else {
-                    binding.verdict.text = getString(R.string.search_verdict_allowed, event.result.tapCount)
-                    pendingSearch?.let { showResults(it) }
+                    // Federated allowed; local may still have flagged — wait a beat for attribution.
+                    if (dualCompare) {
+                        main.postDelayed({
+                            if (isFinishing || lastFlag != null) return@postDelayed
+                            if (localCaught != null) {
+                                lastFlag = localCaught
+                                showBlocked(localCaught!!, event.result.tapCount)
+                                binding.verdict.text = getString(
+                                    R.string.search_verdict_blocked_by,
+                                    event.result.tapCount,
+                                    localCaught!!.displayName,
+                                    getString(R.string.search_caught_by_local),
+                                )
+                            } else {
+                                binding.verdict.text =
+                                    getString(R.string.search_verdict_allowed, event.result.tapCount)
+                                pendingSearch?.let { showResults(it) }
+                            }
+                            pendingSearch = null
+                        }, LOCAL_CATCH_WAIT_MS)
+                    } else {
+                        binding.verdict.text = getString(R.string.search_verdict_allowed, event.result.tapCount)
+                        pendingSearch?.let { showResults(it) }
+                        pendingSearch = null
+                    }
+                    main.removeCallbacks(showPendingResults)
+                    return
                 }
                 pendingSearch = null
                 main.removeCallbacks(showPendingResults)
             }
         }
+    }
+
+    private fun caughtByLabel(): String = when {
+        !dualCompare -> getString(R.string.search_caught_by_local)
+        localCaught != null && globalCaught != null -> getString(R.string.search_caught_by_both)
+        localCaught != null && globalCaught == null -> getString(R.string.search_caught_by_local)
+        localCaught == null && globalCaught != null -> getString(R.string.search_caught_by_global)
+        else -> getString(R.string.search_caught_by_both)
+    }
+
+    private fun refreshCaughtLabel(taps: Int) {
+        val label = lastFlag ?: return
+        binding.blockedBody.text = getString(
+            R.string.search_blocked_body_by,
+            label.displayName,
+            taps,
+            caughtByLabel(),
+        )
+        binding.verdict.text = getString(
+            R.string.search_verdict_blocked_by,
+            taps,
+            label.displayName,
+            caughtByLabel(),
+        )
     }
 
     private fun onSearch(text: String) {
@@ -250,7 +335,12 @@ class TypedListenActivity : AppCompatActivity() {
     private fun showBlocked(label: TypedLabel, taps: Int) {
         binding.resultsCard.isVisible = false
         binding.blockedTitle.setText(R.string.search_blocked_title)
-        binding.blockedBody.text = getString(R.string.search_blocked_body, label.displayName, taps)
+        binding.blockedBody.text = getString(
+            R.string.search_blocked_body_by,
+            label.displayName,
+            taps,
+            caughtByLabel(),
+        )
         binding.blockedCard.isVisible = true
     }
 
@@ -354,6 +444,8 @@ class TypedListenActivity : AppCompatActivity() {
         private const val KEY_SAVE = "save_for_tuning"
         private const val KEY_SAVED_TOTAL = "saved_total"
         private const val RESULTS_FALLBACK_MS = 1_500L
+        /** Wait for the silent local listener when federated allowed the query. */
+        private const val LOCAL_CATCH_WAIT_MS = 400L
         private const val TAIL_MS = 400L
         private const val MAX_DOTS = 24
         /** ~30 s at 200 Hz. */

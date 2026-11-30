@@ -11,13 +11,13 @@
     <string name="nav_collect">Collect</string>
     <string name="nav_model">Model</string>
     <string name="nav_sync">Sync</string>
-    <string name="nav_results">Results</string>
+    <string name="nav_ablations">Ablations</string>
     <string name="nav_federate">Sync</string>
-    <string name="nav_compare">Results</string>
+    <string name="nav_compare">Ablations</string>
 
     <string name="home_greeting_new">Let’s set up this phone</string>
     <string name="home_greeting_named">Your progress</string>
-    <string name="home_subtitle">Order: Collect poses → Model (train local) → Sync (one tap federated) → Results.\nSensor ablations: Model → Sensor ablations.</string>
+    <string name="home_subtitle">Order: Collect poses → Model (train local) → Sync (one tap federated) → Ablations.\nLive test on Model shows local vs federated; Ablations are the sensor contribution.</string>
     <string name="home_checklist_section">Checklist</string>
     <string name="home_next_cta">Next: %1$s</string>
     <string name="home_step_claim">Claim this phone’s slot</string>
@@ -35,9 +35,9 @@
     <string name="home_step_round">Run a federated round</string>
     <string name="home_step_round_todo">Open Sync → tap Run my federated turn (other phone does the same)</string>
     <string name="home_step_round_done">A global model is on this phone</string>
-    <string name="home_step_compare">Compare models</string>
-    <string name="home_step_compare_todo">Pull peer baseline and score local vs global</string>
-    <string name="home_step_compare_done">Ready to review Results</string>
+    <string name="home_step_ablations">Run sensor ablations</string>
+    <string name="home_step_ablations_todo">Open Ablations → Run all sensor ablations</string>
+    <string name="home_step_ablations_done">Ablation runs saved on this phone</string>
 
     <string name="typed_play">Play</string>
     <string name="typed_section_targets">Word to type</string>
@@ -444,4 +444,15 @@
     <string name="ec_federate">Share &amp; average with other phones</string>
     <string name="ec_federate_blurb">Federated: uploads the model trained on this phone (weights only, never recordings or text) to the Git repo, averages the models of every phone, and keeps the calibration of this phone. A phone with no data gets the shared model.</string>
     <string name="ec_federate_running">Sharing and averaging…</string>
+    <string name="ec_model_local">Local</string>
+    <string name="ec_model_global">Federated</string>
+    <string name="ec_compare_strip">Local: query F1 %1$s · real-keyboard %2$d/%3$d\nFederated: pooled %4$d taps (holdout numbers below are from local train; Live preview shows which model catches)</string>
+    <string name="ec_compare_local_only">Local model only — share &amp; average to compare with federated.</string>
+    <string name="ec_federated_banner">Viewing federated (averaged) model · %1$d taps pooled. Offline holdout below is still from this phone\'s last local train.</string>
+    <string name="search_caught_by_local">Local</string>
+    <string name="search_caught_by_global">Federated</string>
+    <string name="search_caught_by_both">Both models</string>
+    <string name="search_blocked_body_by">This search looked like the blocked site “%1$s” from how the phone moved while you typed (%2$d taps). Caught by: %3$s. The filter never reads what you type.</string>
+    <string name="search_verdict_blocked_by">Last search (%1$d taps) looked like “%2$s” — caught by %3$s.</string>
+    <string name="search_filter_dual">Filter on · comparing Local + Federated</string>
 </resources>

@@ -8,6 +8,7 @@ import edu.iot.phoneangle.TransportMode
 import edu.iot.phoneangle.ml.ModelSlot
 import edu.iot.phoneangle.ml.ModelStore
 import edu.iot.phoneangle.ml.PoseWorkflow
+import edu.iot.phoneangle.store.ExperimentStore
 
 enum class StepStatus { TODO, DONE, BLOCKED, PREVIEW }
 
@@ -34,7 +35,7 @@ class ChecklistState(context: Context) {
         val status = workflow.status()
         val hasBaseline = models.has(ModelSlot.LOCAL_BASELINE)
         val hasGlobal = models.has(ModelSlot.GLOBAL)
-        val hasPeer = models.has(ModelSlot.PEER_BASELINE)
+        val hasAblation = ExperimentStore(app).loadAll().isNotEmpty()
         val syncLooksSet = when (settings.transportMode) {
             TransportMode.GIT -> settings.githubToken.isNotBlank()
             TransportMode.LAN -> settings.serverBaseUrl.isNotBlank()
@@ -113,19 +114,19 @@ class ChecklistState(context: Context) {
                 navId = R.id.nav_sync,
             ),
             ChecklistStep(
-                id = "compare",
-                title = app.getString(R.string.home_step_compare),
-                detail = if (hasGlobal && (hasPeer || hasBaseline)) {
-                    app.getString(R.string.home_step_compare_done)
+                id = "ablations",
+                title = app.getString(R.string.home_step_ablations),
+                detail = if (hasAblation) {
+                    app.getString(R.string.home_step_ablations_done)
                 } else {
-                    app.getString(R.string.home_step_compare_todo)
+                    app.getString(R.string.home_step_ablations_todo)
                 },
                 status = when {
-                    !hasGlobal -> StepStatus.BLOCKED
-                    hasPeer || hasBaseline -> StepStatus.DONE
+                    !hasBaseline -> StepStatus.BLOCKED
+                    hasAblation -> StepStatus.DONE
                     else -> StepStatus.TODO
                 },
-                navId = R.id.nav_results,
+                navId = R.id.nav_ablations,
             ),
         )
     }

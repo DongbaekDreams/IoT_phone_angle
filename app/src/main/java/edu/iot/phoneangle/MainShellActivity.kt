@@ -15,7 +15,7 @@ import edu.iot.phoneangle.federation.FederationTransport
 import edu.iot.phoneangle.ml.ModelSlot
 import edu.iot.phoneangle.ml.ModelStore
 import edu.iot.phoneangle.ui.CollectFragment
-import edu.iot.phoneangle.ui.CompareFragment
+import edu.iot.phoneangle.ui.ExperimentsFragment
 import edu.iot.phoneangle.ui.FederateFragment
 import edu.iot.phoneangle.ui.HomeFragment
 import edu.iot.phoneangle.ui.ModelFragment
@@ -24,7 +24,7 @@ import edu.iot.phoneangle.ui.ShellHost
 import java.util.concurrent.Executors
 
 /**
- * App shell: Home checklist + Collect / Model / Sync / Results.
+ * App shell: Home checklist + Collect / Model / Sync / Ablations.
  * Rare tools live under the overflow menu.
  */
 class MainShellActivity : AppCompatActivity(), ShellHost {
@@ -112,7 +112,7 @@ class MainShellActivity : AppCompatActivity(), ShellHost {
             R.id.nav_home -> HomeFragment()
             R.id.nav_model -> ModelFragment()
             R.id.nav_sync -> FederateFragment()
-            R.id.nav_results -> CompareFragment()
+            R.id.nav_ablations -> ExperimentsFragment()
             R.id.nav_collect -> CollectFragment()
             else -> HomeFragment()
         }

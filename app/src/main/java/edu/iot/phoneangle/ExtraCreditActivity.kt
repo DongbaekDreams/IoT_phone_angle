@@ -23,6 +23,9 @@ class ExtraCreditActivity : AppCompatActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val training = AtomicBoolean(false)
     private var trainError: String? = null
+    private var localBundle: TapModelBundle? = null
+    private var activeBundle: TapModelBundle? = null
+    private var hasFederated = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +44,10 @@ class ExtraCreditActivity : AppCompatActivity() {
         binding.ecTrainButton.setOnClickListener { runTraining() }
         binding.ecFederateButton.setOnClickListener { runFederation() }
         binding.ecListenButton.setOnClickListener { open(TypedListenActivity::class.java) }
+        binding.ecModelToggle.addOnButtonCheckedListener { _, _, checked ->
+            if (checked) renderSelected()
+        }
+        binding.ecModelToggle.check(R.id.ecShowLocal)
     }
 
     override fun onResume() {
@@ -84,12 +91,47 @@ class ExtraCreditActivity : AppCompatActivity() {
         binding.ecListenButton.isEnabled = hasModel
         binding.ecListenHint.setText(if (hasModel) R.string.ec_listen_ready else R.string.typed_listen_need_model)
         executor.execute {
-            val bundle = workflow.models.load()
-            runOnUiThread { if (!isFinishing) render(bundle) }
+            val local = workflow.localOnly.load() ?: workflow.models.load()
+            val active = workflow.models.load()
+            val fed = workflow.hasFederatedDistinctFromLocal()
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                localBundle = local
+                activeBundle = active
+                hasFederated = fed
+                binding.ecModelToggle.isVisible = fed
+                if (!fed) binding.ecModelToggle.check(R.id.ecShowLocal)
+                renderSelected()
+            }
         }
     }
 
-    private fun render(bundle: TapModelBundle?) {
+    private fun renderSelected() {
+        val wantGlobal = hasFederated && binding.ecModelToggle.checkedButtonId == R.id.ecShowGlobal
+        val bundle = if (wantGlobal) activeBundle else localBundle
+        renderCompareStrip()
+        render(bundle, federatedView = wantGlobal)
+    }
+
+    private fun renderCompareStrip() {
+        val local = localBundle
+        val r = local?.report
+        binding.ecCompareStrip.isVisible = local != null
+        if (local == null) return
+        binding.ecCompareStrip.text = if (hasFederated) {
+            getString(
+                R.string.ec_compare_strip,
+                pct(r?.queryMacroF1 ?: Float.NaN),
+                r?.liveCorrect ?: 0,
+                r?.liveQueries ?: 0,
+                activeBundle?.trainTaps ?: 0,
+            )
+        } else {
+            getString(R.string.ec_compare_local_only)
+        }
+    }
+
+    private fun render(bundle: TapModelBundle?, federatedView: Boolean) {
         binding.ecPerClass.removeAllViews()
         binding.ecConfusion.isVisible = false
         binding.ecConfusionLegend.isVisible = false
@@ -102,6 +144,11 @@ class ExtraCreditActivity : AppCompatActivity() {
         val r = bundle.report
         val ablation = r?.ablation.orEmpty().joinToString("\n") {
             getString(R.string.ec_ablation_row, it.name, pct(it.testMacroF1), pct(it.testFalseFlagRate))
+        }
+        val banner = if (federatedView) {
+            getString(R.string.ec_federated_banner, bundle.trainTaps) + "\n\n"
+        } else {
+            ""
         }
         binding.ecLiveSummary.text = listOf(
             getString(
@@ -120,10 +167,10 @@ class ExtraCreditActivity : AppCompatActivity() {
             if (ablation.isEmpty()) "" else getString(R.string.ec_ablation_title) + "\n" + ablation,
         ).filter { it.isNotEmpty() }.joinToString("\n\n")
         if (r == null || r.testQueries == 0) {
-            binding.ecResultSummary.text = err + getString(R.string.ec_results_no_test, bundle.trainTaps)
+            binding.ecResultSummary.text = err + banner + getString(R.string.ec_results_no_test, bundle.trainTaps)
             return
         }
-        binding.ecResultSummary.text = err + getString(
+        binding.ecResultSummary.text = err + banner + getString(
             R.string.ec_results_summary,
             r.trainQueries,
             r.valQueries,
@@ -134,7 +181,6 @@ class ExtraCreditActivity : AppCompatActivity() {
             r.cvFolds,
             pct(r.keyAccuracy),
         )
-        // Headline: query spotting. Exact-key is a weak diagnostic (~10–15% is normal).
         metric(R.string.ec_metric_query, r.queryMacroF1, pct(r.queryMacroF1))
         if (r.liveQueries > 0) {
             metric(
@@ -143,11 +189,17 @@ class ExtraCreditActivity : AppCompatActivity() {
                 getString(R.string.ec_metric_live_value, r.liveCorrect, r.liveQueries, r.liveTargetsFlagged, r.liveTargets),
             )
         }
-        metric(R.string.ec_metric_tap_detect, f1(r.tapPrecision, r.tapRecall),
-            getString(R.string.ec_metric_tap_detect_value, pct(r.tapPrecision), pct(r.tapRecall), num(r.idleFalseTapsPerMin)))
+        metric(
+            R.string.ec_metric_tap_detect,
+            f1(r.tapPrecision, r.tapRecall),
+            getString(R.string.ec_metric_tap_detect_value, pct(r.tapPrecision), pct(r.tapRecall), num(r.idleFalseTapsPerMin)),
+        )
         metric(R.string.ec_metric_row, r.rowAccuracy, pct(r.rowAccuracy))
-        metric(R.string.ec_metric_key, r.keyAccuracy,
-            getString(R.string.ec_metric_key_value, pct(r.keyAccuracy), num(r.meanTapErrorKeys)))
+        metric(
+            R.string.ec_metric_key,
+            r.keyAccuracy,
+            getString(R.string.ec_metric_key_value, pct(r.keyAccuracy), num(r.meanTapErrorKeys)),
+        )
         if (r.thumbAccuracy.isFinite()) metric(R.string.ec_metric_thumb, r.thumbAccuracy, pct(r.thumbAccuracy))
 
         binding.ecConfusion.isVisible = true
@@ -169,7 +221,6 @@ class ExtraCreditActivity : AppCompatActivity() {
     private fun num(v: Float): String = if (v.isFinite()) "%.2f".format(v) else "n/a"
     private fun f1(p: Float, r: Float): Float = if (p + r <= 0f) 0f else 2 * p * r / (p + r)
 
-    /** Share this phone's typed model and average with every other phone's (Git transport). */
     private fun runFederation() {
         if (!training.compareAndSet(false, true)) return
         binding.ecFederateButton.isEnabled = false

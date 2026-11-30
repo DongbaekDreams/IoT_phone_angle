@@ -147,8 +147,17 @@ class FederationOps(context: Context) {
 
             if (status.pendingClients.size >= MIN_CLIENTS_TO_AGGREGATE) {
                 onProgress("Aggregating ${status.pendingClients.size} updates…")
-                val bundle = aggregate(t)
-                return "Done. Aggregated global round ${bundle.round} from ${bundle.contributors.joinToString(", ")}."
+                try {
+                    val bundle = aggregate(t)
+                    return "Done. Aggregated global round ${bundle.round} from ${bundle.contributors.joinToString(", ")}."
+                } catch (e: TransportException) {
+                    // Peer likely won the GitHub write race — pull whatever global they published.
+                    when (val r = getGlobal(t)) {
+                        is GlobalResult.Updated ->
+                            return "Done. Global round ${r.bundle.round} is on this phone (peer finished the aggregate)."
+                        is GlobalResult.Waiting -> throw e
+                    }
+                }
             }
 
             Thread.sleep(TURN_POLL_MS)

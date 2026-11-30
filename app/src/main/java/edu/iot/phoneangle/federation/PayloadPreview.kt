@@ -18,7 +18,7 @@ object PayloadPreview {
     fun forUpload(update: ModelPayload, baseline: ModelPayload?): List<Shot> = buildList {
         add(shot(update, "Round update (what FedAvg averages)"))
         if (baseline != null) {
-            add(shot(baseline, "Local baseline (for Results comparison only)"))
+            add(shot(baseline, "Local baseline (shared for peer phones)"))
         }
     }
 
