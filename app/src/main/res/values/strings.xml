@@ -447,7 +447,8 @@
     <string name="ec_model_local">Local</string>
     <string name="ec_model_global">Federated</string>
     <string name="ec_compare_strip">Local: query F1 %1$s · real-keyboard %2$d/%3$d\nFederated: pooled %4$d taps (holdout numbers below are from local train; Live preview shows which model catches)</string>
-    <string name="ec_compare_local_only">Local model only — share &amp; average to compare with federated.</string>
+    <string name="ec_compare_local_only">Use Local | Federated above. Federated appears after Share &amp; average.</string>
+    <string name="ec_federated_missing">No federated typed model yet.\n\nTrain on this phone, then tap Share &amp; average with other phones. After that, Federated shows the averaged model here and Live preview can tag catches as Local / Federated / Both.</string>
     <string name="ec_federated_banner">Viewing federated (averaged) model · %1$d taps pooled. Offline holdout below is still from this phone\'s last local train.</string>
     <string name="search_caught_by_local">Local</string>
     <string name="search_caught_by_global">Federated</string>

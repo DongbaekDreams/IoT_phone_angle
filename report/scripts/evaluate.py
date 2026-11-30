@@ -25,8 +25,8 @@ UP = {  # expected gravity direction in the device frame (PhonePose.expectedGrav
     "portrait_up": (0, 1, 0), "portrait_down": (0, -1, 0),
     "landscape_left": (-1, 0, 0), "landscape_right": (1, 0, 0),
 }
-A_POSES = {0, 1, 2}   # Peru / Client A primaries
-B_POSES = {3, 4, 5}   # Canada / Client B primaries
+B_POSES = {0, 1, 2}   # Phone B primaries (SU/SD/PU)
+A_POSES = {3, 4, 5}   # Phone A primaries (PD/LL/LR)
 G = 9.80665
 CONFIGS = ["all", "gravity", "accel", "gyro", "accel_gyro", "gravity_orientation"]
 
@@ -162,8 +162,8 @@ def part1():
     X, y = dataset(probe, rng)
     Xg = X.copy(); Xg[:, 18:] = 0  # rotation features removed
     models = {
-        "Local A (peru-class)": "results/baselines/peru-class-local.json",
-        "Local B (canada-personal)": "results/baselines/canada-personal-local.json",
+        "Local A (Phone A)": "results/baselines/canada-personal-local.json",
+        "Local B (Phone B)": "results/baselines/peru-class-local.json",
         "Global R1": "federation/rounds/0001/global.json",
         "Global R2": "federation/rounds/0002/global.json",
         "Global R3": "federation/rounds/0003/global.json",
@@ -281,11 +281,11 @@ def figures(p1, p2):
 
     # confusion matrices for the three required models
     fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.45))
-    for ax, name, title in zip(axes, ["Local A (peru-class)", "Local B (canada-personal)", "Global R3"],
-                               ["Local A (Peru, class)", "Local B (Canada, personal)", "Global (round 3)"]):
+    for ax, name, title in zip(axes, ["Local A (Phone A)", "Local B (Phone B)", "Global R3"],
+                               ["Local A (Phone A)", "Local B (Phone B)", "Global (round 3)"]):
         cm = np.array(p1[name]["cm"], float)
         cm = cm / cm.sum(1, keepdims=True)
-        ax.imshow(cm, cmap="Greys", vmin=0, vmax=1)
+        ax.imshow(cm, cmap="Blues", vmin=0, vmax=1)
         for i in range(6):
             for j in range(6):
                 if cm[i, j] >= 0.005:
@@ -320,12 +320,14 @@ def rounds_figure(nominal, stress):
     import matplotlib.pyplot as plt
     plt.rcParams.update({"font.family": "serif", "font.size": 8})
     fig, ax = plt.subplots(figsize=(3.4, 2.1))
-    for res, lab, st in [(nominal, "Nominal holds", "-"), (stress, "Sloppy holds, few trials", "--")]:
+    blue, orange = "#1f77b4", "#d95f02"
+    for res, lab, col, mk in [(nominal, "FedAvg, standard setting", blue, "o"),
+                              (stress, "FedAvg, stress setting", orange, "s")]:
         r = np.arange(1, len(res["rounds"]) + 1)
         m, sd = np.array(res["rounds"]), np.array(res["rounds_sd"])
-        ax.plot(r, m, st, marker="o", ms=3, color="black", label=f"FedAvg: {lab.lower()}")
-        ax.fill_between(r, m - sd, m + sd, color="0.85")
-    ax.axhline(stress["all"]["CL"][0], ls=":", color="0.4", lw=1, label="Centralized, sloppy holds")
+        ax.plot(r, m, "-", marker=mk, ms=3.5, color=col, label=lab)
+        ax.fill_between(r, m - sd, m + sd, color=col, alpha=0.15, lw=0)
+    ax.axhline(stress["all"]["CL"][0], ls="--", color=orange, lw=1, label="Centralized, stress setting")
     ax.set_ylim(0.9, 1.005); ax.set_xlabel("Federated round"); ax.set_ylabel("Six-pose accuracy")
     ax.set_xticks(r); ax.legend(fontsize=6.5, loc="lower right", frameon=False)
     fig.tight_layout()
@@ -334,9 +336,9 @@ def rounds_figure(nominal, stress):
 
 if __name__ == "__main__":
     p1 = part1()
-    print("== nominal (tilt 6 deg, 11 trials/pose)")
+    print("== standard setting (tilt 6 deg, 11 trials/pose)")
     p2 = part2()
-    print("== stress (tilt 25 deg, 3 trials/pose)")
+    print("== stress setting (tilt 25 deg, 3 trials/pose)")
     TILT, N_PRIMARY = 25.0, 3
     p3 = part2()
     json.dump({"real": p1, "sim": p2, "stress": p3}, open(os.path.join(OUT, "results.json"), "w"), indent=1)

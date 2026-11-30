@@ -6,9 +6,11 @@ import edu.iot.phoneangle.store.LocalDatasetStore
 
 /** Android glue for the extra-credit tap pipeline: counts, train + save, load. */
 class TapWorkflow(context: Context) {
+    private val app = context.applicationContext
     val dataset = LocalDatasetStore(context)
     val models = TapModelStore(context)
     val localOnly = TapModelStore(context, TapModelStore.LOCAL_ONLY_FILE_NAME)
+    private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     data class Status(val perClass: Map<TypedLabel, Int>) {
         fun count(label: TypedLabel): Int = perClass[label] ?: 0
@@ -35,6 +37,8 @@ class TapWorkflow(context: Context) {
         if (save) {
             models.save(bundle)
             localOnly.save(bundle)
+            // Active model is local again until the next share-and-average.
+            prefs.edit().putBoolean(KEY_HAS_FEDERATED, false).apply()
         }
         return bundle
     }
@@ -52,18 +56,26 @@ class TapWorkflow(context: Context) {
         check(all.isNotEmpty()) { "No typed models shared yet — train on a phone first." }
         val global = TypedFederation.localize(TypedFederation.average(all), own)
         models.save(global)
+        prefs.edit().putBoolean(KEY_HAS_FEDERATED, true).apply()
         return "Averaged ${all.size} phone(s), ${global.trainTaps} taps in total" +
             if (own == null) " (no local data: using the shared model as-is)." else " (kept this phone's own calibration)."
     }
 
-    /** True when the active model is a share-and-average result, not just this phone's last train. */
+    /**
+     * True when Share & average has produced an active model distinct from this phone's last
+     * local train (pref flag and/or file fingerprint).
+     */
     fun hasFederatedDistinctFromLocal(): Boolean {
+        if (prefs.getBoolean(KEY_HAS_FEDERATED, false) && models.has() && localOnly.has()) return true
         val local = localOnly.load() ?: return false
         val active = models.load() ?: return false
         return active.trainedAtEpochMs != local.trainedAtEpochMs || active.trainTaps != local.trainTaps
     }
 
     companion object {
+        private const val PREFS = "typed_workflow"
+        private const val KEY_HAS_FEDERATED = "has_federated"
+
         /** Aim for ~40+ queries; docs show solid spotting nearer ~100. */
         const val MIN_QUERIES = 40
         /** With ~⅓ / ⅓ / ⅓ prompting, keep class floors even. */

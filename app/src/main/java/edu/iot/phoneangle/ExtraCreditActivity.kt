@@ -91,26 +91,40 @@ class ExtraCreditActivity : AppCompatActivity() {
         binding.ecListenButton.isEnabled = hasModel
         binding.ecListenHint.setText(if (hasModel) R.string.ec_listen_ready else R.string.typed_listen_need_model)
         executor.execute {
-            val local = workflow.localOnly.load() ?: workflow.models.load()
+            // Older installs may only have the active file — mirror it into localOnly for compare.
+            var local = workflow.localOnly.load()
             val active = workflow.models.load()
+            if (local == null && active != null) {
+                workflow.localOnly.save(active)
+                local = active
+            }
             val fed = workflow.hasFederatedDistinctFromLocal()
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 localBundle = local
                 activeBundle = active
                 hasFederated = fed
-                binding.ecModelToggle.isVisible = fed
-                if (!fed) binding.ecModelToggle.check(R.id.ecShowLocal)
+                // Always offer Local | Federated once any typed model exists.
+                binding.ecModelToggle.isVisible = local != null || active != null
                 renderSelected()
             }
         }
     }
 
     private fun renderSelected() {
-        val wantGlobal = hasFederated && binding.ecModelToggle.checkedButtonId == R.id.ecShowGlobal
+        val wantGlobal = binding.ecModelToggle.checkedButtonId == R.id.ecShowGlobal
+        if (wantGlobal && !hasFederated) {
+            renderCompareStrip()
+            binding.ecPerClass.removeAllViews()
+            binding.ecConfusion.isVisible = false
+            binding.ecConfusionLegend.isVisible = false
+            binding.ecLiveSummary.text = ""
+            binding.ecResultSummary.text = getString(R.string.ec_federated_missing)
+            return
+        }
         val bundle = if (wantGlobal) activeBundle else localBundle
         renderCompareStrip()
-        render(bundle, federatedView = wantGlobal)
+        render(bundle, federatedView = wantGlobal && hasFederated)
     }
 
     private fun renderCompareStrip() {

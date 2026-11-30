@@ -36,7 +36,7 @@ This last point highlights the central tension of on-device machine learning. Mo
 Federated learning (FL) offers an alternative. In FL, each device trains a copy of a shared model on its own data, and only model parameters are sent to a server, where they are combined into a single global model~\cite{mcmahan2017communication}. Raw data never leaves the device. However, FL introduces challenges of its own. Chief among them is that data across devices is rarely independent and identically distributed (IID). When one device sees mostly one kind of example and another sees mostly a different kind, local updates pull the shared model in different directions, which can slow or degrade training~\cite{zhao2018federated,li2020fedprox}.
 
 \subsection{Problem Definition}
-This project asks a deceptively simple question: \textit{can two devices with different local data collaboratively learn a model that performs better than either can learn alone?} The task is to classify six static phone poses: Screen Up (SU), Screen Down (SD), Portrait Up (PU), Portrait Down (PD), Landscape Left (LL), and Landscape Right (LR). Following the course specification, the data is split so that neither phone sees the complete problem. Client~A trains on SU, SD, and PU, while Client~B trains on PD, LL, and LR. Any single phone can therefore at best recognize half of the poses on its own; recognizing all six requires collaboration.
+This project asks a deceptively simple question: \textit{can two devices with different local data collaboratively learn a model that performs better than either can learn alone?} The task is to classify six static phone poses: Screen Up (SU), Screen Down (SD), Portrait Up (PU), Portrait Down (PD), Landscape Left (LL), and Landscape Right (LR). Following the course specification, the data is split so that neither phone sees the complete problem. Phone~A trains on PD, LL, and LR, while Phone~B trains on SU, SD, and PU. Any single phone can therefore at best recognize half of the poses on its own; recognizing all six requires collaboration.
 
 \subsection{System Overview}
 We built a native Android application in Kotlin that implements the full pipeline on each phone: sensor collection, labeled trial recording, feature extraction, on-device training, held-out evaluation, and live inference. A federation layer exchanges model weights through one of two interchangeable transports, a Python FedAvg server on the local network or a private GitHub repository, and combines them with sample-weighted FedAvg. A privacy guard inspects every outgoing payload and rejects anything that resembles raw sensor data. Beyond the required pipeline, we contribute a sensor-ablation and heading-robustness study, and as an extra-credit extension, a typed search-query spotter that flags a small blocklist of words from IMU motion alone.
@@ -68,7 +68,7 @@ Component & Responsibility \\
 \end{tabular}
 \end{table}
 
-The user interface is divided into five tabs that mirror the workflow: \textit{Home} (a checklist that directs the user to the next step), \textit{Collect}, \textit{Model}, \textit{Sync}, and \textit{Results}. Each phone claims one identity slot, which pairs a nationality with a device role (for example, \texttt{peru-class} or \texttt{canada-personal}). The nationality determines which three poses the phone trains on, and a claim is bound permanently to the phone's hardware so that a reinstall cannot accidentally place two phones in the same slot.
+The user interface is divided into five tabs that mirror the workflow: \textit{Home} (a checklist that directs the user to the next step), \textit{Collect}, \textit{Model}, \textit{Sync}, and \textit{Results}. Each phone claims one identity slot in the app, which determines the three poses it trains on. A claim is bound permanently to the phone's hardware so that a reinstall cannot accidentally place two phones in the same slot.
 
 \subsection{Data Collection}
 Each training example is a two-second static hold of one pose. The user taps a pose, places the phone, and the app records every available sensor. For SD and PD, where the screen cannot be pressed once the phone is in position, a short get-ready countdown precedes recording. Before recording begins, the app compares the live gravity reading with the target pose's expected direction. If their cosine similarity falls below $0.9$, it warns the user and asks for confirmation before continuing. This simple check catches the most common labeling error, which is recording one pose while the app believes it is another.
@@ -157,9 +157,9 @@ We note an honest caveat. A per-tap position model is, in essence, the core of a
 \section{Evaluation}
 
 \subsection{Experimental Settings}
-Two physical phones participated: \texttt{peru-class} (Client~A, primaries SU/SD/PU) and \texttt{canada-personal} (Client~B, primaries PD/LL/LR). Client~A recorded 34 trials (13/10/11), and Client~B recorded 31 (10/11/10). On each phone, every fourth trial of each pose, by recording order, is held out for testing, and 25 and 22 trials respectively were used for training. This stable holdout guarantees that a trial never moves between training and testing as more data is collected. Both phones used all sensors (\texttt{all}) and preprocessing version~1. Three federated rounds were run over the Git transport, and every update, global model, and baseline is preserved in the repository.
+Two physical phones participated: Phone~A (primaries PD/LL/LR) and Phone~B (primaries SU/SD/PU). Phone~A recorded 31 trials (10/11/10), and Phone~B recorded 34 (13/10/11). On each phone, every fourth trial of each pose, by recording order, is held out for testing, and 22 and 25 trials respectively were used for training. This stable holdout guarantees that a trial never moves between training and testing as more data is collected. Both phones used all sensors (\texttt{all}) and preprocessing version~1. Three federated rounds were run over the Git transport, and every update, global model, and baseline is preserved in the repository.
 
-Two evaluation sets are used. The first is each phone's own held-out trials, as computed in the app. The second addresses a gap in the first: since a phone records only its own three poses, its holdout cannot measure performance on the other three. To score all three required models on the same six poses, we evaluate the exact weights from the repository on a \textit{probe set} of 1{,}200 simulated two-second holds (200 per pose). These holds are generated by the same feature pipeline as Eq.~\eqref{eq:features}, with a random heading, a $6^\circ$ imperfect-hold tilt, and per-sample hand tremor and sensor noise. We additionally run controlled simulations that reuse the app's training code, ported line-for-line to Python, over 10 random seeds. All of these are reproducible with \texttt{report/scripts/evaluate.py}.
+Two evaluation sets are used. The first is each phone's own held-out trials, as computed in the app. The second addresses a gap in the first: since a phone records only its own three poses, its holdout cannot measure performance on the other three. To score all three required models on the same six poses, we evaluate the exact weights from the repository on a \textit{probe set} of 1{,}200 simulated two-second holds (200 per pose). These holds are generated by the same feature pipeline as Eq.~\eqref{eq:features}, with a random heading, a $6^\circ$ imperfect-hold tilt, and per-sample hand tremor and sensor noise. We additionally run controlled simulations that reuse the app's training code, ported line-for-line to Python, over 10 random seeds. These use two settings that we chose for this analysis. The \textit{standard setting} approximates our real collection: each simulated hold deviates from the ideal pose by a random tilt of about $6^\circ$, and each phone has 11 training trials per pose. The \textit{stress setting} is deliberately harder: holds deviate by about $25^\circ$, and each phone has only 3 training trials per pose. The stress setting exists to separate methods that all score near 100\% under the standard setting. All of these are reproducible with \texttt{report/scripts/evaluate.py}.
 
 \subsection{Local Versus Federated Models}
 Table~\ref{tab:main} presents the central result. Each local model recognizes its own three poses almost perfectly and the other three not at all, which places its six-pose accuracy at approximately 50\%: the ceiling for a model that has never seen half of the classes. The federated global model, built from the same two sets of data without any raw sample leaving either phone, reaches 98.1\% accuracy after a single round and 98.8\% after three.
@@ -173,8 +173,8 @@ Table~\ref{tab:main} presents the central result. Each local model recognizes it
 \toprule
 Model & Accuracy & Macro-F1 & Acc.\ (no rot.) \\
 \midrule
-Local A (Peru, class) & 0.479 & 0.331 & 0.500 \\
-Local B (Canada, personal) & 0.500 & 0.354 & 0.500 \\
+Local A (Phone A) & 0.500 & 0.354 & 0.500 \\
+Local B (Phone B) & 0.479 & 0.331 & 0.500 \\
 Global, round 1 & 0.981 & 0.981 & 1.000 \\
 Global, round 2 & 0.985 & 0.985 & 1.000 \\
 Global, round 3 & \textbf{0.988} & \textbf{0.987} & 1.000 \\
@@ -182,7 +182,7 @@ Global, round 3 & \textbf{0.988} & \textbf{0.987} & 1.000 \\
 \end{tabular}
 \end{table}
 
-Fig.~\ref{fig:confusion} shows where the errors lie. Each local model folds all three unseen poses into its own classes. Local~A, for instance, labels 97\% of PD holds as SU, and spreads LL and LR across all three of its poses; Local~B sends most SU and PU holds to LL and most SD holds to LR. Local~A also misreads 12.5\% of its \textit{own} SD holds as PU, the same error that persists, at a lower rate, in the global model; Section~\ref{sec:heading} traces it to the rotation features. An interesting detail appears in the local models' bias terms. Because the unseen classes receive only negative gradients during training, their biases are driven to identical values (e.g., $-0.78$ for all three in Local~B's first update). In effect, each local model learns a single ``not one of mine'' bucket rather than three distinct poses.
+Fig.~\ref{fig:confusion} shows where the errors lie. Each local model folds all three unseen poses into its own classes. Local~B, for instance, labels 97\% of PD holds as SU, and spreads LL and LR across all three of its poses; Local~A sends most SU and PU holds to LL and most SD holds to LR. Local~B also misreads 12.5\% of its \textit{own} SD holds as PU, the same error that persists, at a lower rate, in the global model; Section~\ref{sec:heading} traces it to the rotation features. An interesting detail appears in the local models' bias terms. Because the unseen classes receive only negative gradients during training, their biases are driven to identical values (e.g., $-0.78$ for all three in Local~A's first update). In effect, each local model learns a single ``not one of mine'' bucket rather than three distinct poses.
 
 \begin{figure*}[htbp]
     \centering
@@ -191,23 +191,23 @@ Fig.~\ref{fig:confusion} shows where the errors lie. Each local model folds all 
     \label{fig:confusion}
 \end{figure*}
 
-On their own holdouts, both local models score 100\% on their three poses, and every round update reported 100\% held-out accuracy before upload. The in-app macro-F1 for Local~B is 0.50 rather than 1.00 because three of the six classes have no held-out trials on that phone, and so contribute an F1 of zero. This illustrates why we report the probe set alongside in-app metrics: macro-F1 over six classes is uninformative when only three are present.
+On their own holdouts, both local models score 100\% on their three poses, and every round update reported 100\% held-out accuracy before upload. The in-app macro-F1 for Local~A is 0.50 rather than 1.00 because three of the six classes have no held-out trials on that phone, and so contribute an F1 of zero. This illustrates why we report the probe set alongside in-app metrics: macro-F1 over six classes is uninformative when only three are present.
 
-Of note, the first baseline Client~B trained scored only 33\% on its own holdout. Its confusion matrix showed that LL and LR were perfectly swapped, with every LL trial predicted as LR and vice versa. This was a labeling error rather than a modeling one: the brief defines LL as the \textit{left edge pointing up}, whereas many people describe the same pose as the phone ``on its right side.'' We relabeled the buttons using the everyday description, added an explicit holding instruction, re-collected, and the retrained baseline scored 100\%. This experience suggests that in sensor-based tasks the labels themselves deserve as much scrutiny as the model.
+Of note, the first baseline trained on Phone~A scored only 33\% on its own holdout. Its confusion matrix showed that LL and LR were perfectly swapped, with every LL trial predicted as LR and vice versa. This was a labeling error rather than a modeling one: the brief defines LL as the \textit{left edge pointing up}, whereas many people describe the same pose as the phone ``on its right side.'' We relabeled the buttons using the everyday description, added an explicit holding instruction, re-collected, and the retrained baseline scored 100\%. This experience suggests that in sensor-based tasks the labels themselves deserve as much scrutiny as the model.
 
 \subsection{Rounds and Convergence}
-Accuracy improves only slightly across rounds (98.1\%, 98.5\%, 98.8\%), which suggests that nearly all of the benefit of federation arrives in the first round. This is expected for a convex model in which the two clients' primary poses depend on disjoint feature directions: averaging two such models already yields a model close to the centralized solution. Fig.~\ref{fig:rounds} confirms this in simulation. Under nominal holds, the global model matches centralized training from the first round. Under a deliberately harder setting, with $25^\circ$ sloppy holds and only three trials per pose, a small but steady gain appears, from 94.5\% after one round to 95.0\% after ten, staying within one point of centralized training throughout. In practice, three rounds on a fixed dataset were more than sufficient, and further rounds would mainly consume both team members' time.
+Accuracy improves only slightly across rounds (98.1\%, 98.5\%, 98.8\%), which suggests that nearly all of the benefit of federation arrives in the first round. This is expected for a convex model in which the two clients' primary poses depend on disjoint feature directions: averaging two such models already yields a model close to the centralized solution. Fig.~\ref{fig:rounds} confirms this in simulation. In the standard setting, the global model matches centralized training from the first round. In the stress setting, a small but steady gain appears, from 94.5\% after one round to 95.0\% after ten, staying within one point of centralized training throughout. In practice, three rounds on a fixed dataset were more than sufficient, and further rounds would mainly consume both team members' time.
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/rounds.pdf}
-    \caption{Simulated global accuracy by round (10 seeds; shaded band $\pm$1 s.d.).}
+    \caption{Simulated global accuracy by round in the standard and stress settings (10 seeds; shaded band $\pm$1 s.d.).}
     \label{fig:rounds}
 \end{figure}
 
 \subsection{Technical Contribution: Sensor Ablation}
 \label{sec:ablation}
-Our required contribution asks which sensors actually carry the pose signal. The app includes an \textit{Experiments} screen that retrains under each sensor configuration and records which configuration produced each result. Table~\ref{tab:ablation} reports the same study in simulation, for both nominal and sloppy holds.
+Our required contribution asks which sensors actually carry the pose signal. The app includes an \textit{Experiments} screen that retrains under each sensor configuration and records which configuration produced each result. Table~\ref{tab:ablation} reports the same study in simulation, for both the standard and stress settings.
 
 \begin{table}[htbp]
 \centering
@@ -216,7 +216,7 @@ Our required contribution asks which sensors actually carry the pose signal. The
 \setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
-& \multicolumn{3}{c}{Nominal ($6^\circ$)} & \multicolumn{3}{c}{Sloppy ($25^\circ$)} \\
+& \multicolumn{3}{c}{Standard} & \multicolumn{3}{c}{Stress} \\
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}
 Sensors & L & FL & CL & L & FL & CL \\
 \midrule
@@ -230,7 +230,7 @@ Gravity + rotation & 0.500 & 1.000 & 1.000 & 0.482 & 0.914 & 0.924 \\
 \end{tabular}
 \end{table}
 
-Three findings emerge. First, the gyroscope alone performs at chance (16.7\%) in every setting. This is expected, since a gyroscope measures rotation rate and a static hold, by definition, has none; its readings are noise regardless of pose. Second, gravity alone and accelerometer alone each perform as well as any combination, because during a static hold the accelerometer measures almost nothing but gravity. Third, and less intuitively, adding the rotation vector \textit{lowers} accuracy under sloppy holds, from 96.6\% with gravity alone to 94.8\% with all sensors and 91.4\% with gravity plus rotation. The richest feature set is therefore not the best one.
+Three findings emerge. First, the gyroscope alone performs at chance (16.7\%) in every setting. This is expected, since a gyroscope measures rotation rate and a static hold, by definition, has none; its readings are noise regardless of pose. Second, gravity alone and accelerometer alone each perform as well as any combination, because during a static hold the accelerometer measures almost nothing but gravity. Third, and less intuitively, adding the rotation vector \textit{lowers} accuracy in the stress setting, from 96.6\% with gravity alone to 94.8\% with all sensors and 91.4\% with gravity plus rotation. The richest feature set is therefore not the best one.
 
 Of equal note, the gap between federated and centralized training is at most one percentage point in every configuration. For this task, the cost of keeping data on the phones is, in practice, negligible. Finally, the ablation shows why both clients are required: aggregating a single client's update yields a ``global'' model with 49--50\% accuracy, no better than the local model it came from.
 
@@ -238,7 +238,7 @@ Of equal note, the gap between federated and centralized training is at most one
 \label{sec:heading}
 The real global model's only errors, all on SD, disappear entirely when the rotation-vector features are zeroed at test time (Table~\ref{tab:main}). This points to a subtle failure mode. Unlike gravity, which describes only which axis points up, the rotation vector encodes the phone's full orientation relative to magnetic north. Two holds of the same pose at different headings therefore produce very different quaternions. Each phone recorded its trials facing roughly the same direction, so the model learned to associate certain headings with certain poses, an association that does not hold once the phone is turned.
 
-To test this explanation, we simulated the situation directly: each client collects all of its trials at a single fixed heading (a different one per client), and the federated model is then tested both at the training headings and at random headings. Table~\ref{tab:heading} reports the results. With gravity alone, the model is entirely unaffected by heading. With gravity plus rotation, accuracy at random headings falls by 7 points under nominal holds and by 9 points under sloppy holds. The full feature set falls by 2 points, as the gravity and accelerometer features dominate but do not fully mask the effect.
+To test this explanation, we simulated the situation directly: each client collects all of its trials at a single fixed heading (a different one per client), and the federated model is then tested both at the training headings and at random headings. Table~\ref{tab:heading} reports the results. With gravity alone, the model is entirely unaffected by heading. With gravity plus rotation, accuracy at random headings falls by 7 points in the standard setting and by 9 points in the stress setting. The full feature set falls by 2 points, as the gravity and accelerometer features dominate but do not fully mask the effect.
 
 \begin{table}[htbp]
 \centering
@@ -246,7 +246,7 @@ To test this explanation, we simulated the situation directly: each client colle
 \label{tab:heading}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-& \multicolumn{2}{c}{Nominal ($6^\circ$)} & \multicolumn{2}{c}{Sloppy ($25^\circ$)} \\
+& \multicolumn{2}{c}{Standard} & \multicolumn{2}{c}{Stress} \\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}
 Sensors & Same & Random & Same & Random \\
 \midrule
@@ -290,35 +290,36 @@ Two observations temper these results. First, performance does not transfer acro
 \label{sec:outcomes}
 
 \subsection{Tasks Accomplished by Each Member}
-In the Phase~1 plan, Carter was to take the lead on data collection and evaluation, while Jacob was to build the application, sensor pipeline, typed-word extension, and federation transports. In practice, the distribution of work shifted considerably over the semester, and the large majority of the implementation, experimentation, and writing fell to Jacob. Table~\ref{tab:contrib} summarizes who led each area.
+In the Phase~1 plan, Carter was to take the lead on data collection and evaluation, while Jacob was to build the application, sensor pipeline, typed-word extension, and federation transports. Over the semester, some of these tasks were reassigned to keep the project on schedule, and Jacob took on the larger share of the implementation and writing. Table~\ref{tab:contrib} summarizes who led and who supported each area.
 
 \begin{table}[htbp]
 \centering
-\caption{Contributions by area (L = led, S = supported).}
+\caption{Contributions by area (L = led, S = supported, N = not applicable).}
 \label{tab:contrib}
 \begin{tabular}{@{}lcc@{}}
 \toprule
 Area & Jacob & Carter \\
 \midrule
 Phase 1 survey and design report & S & L \\
-Android app, UI, and sensor pipeline & L & -- \\
-Feature extraction, model, and training & L & -- \\
-Evaluation framework and ablation tooling & L & -- \\
-Federation protocol, LAN server, Git transport & L & -- \\
-Privacy guard and automated test suite & L & -- \\
+Presentation slides & S & L \\
+Android app, UI, and sensor pipeline & L & S \\
+Feature extraction, model, and training & L & S \\
+Evaluation framework and ablation tooling & L & S \\
+Federation protocol, LAN server, Git transport & L & S \\
+Privacy guard and automated test suite & L & S \\
 Fixes: non-IID split, holdout, reset recovery & S & L \\
-Typed-query extension (all stages) & L & -- \\
-Data collection, \texttt{canada-personal} & L & -- \\
-Data collection, \texttt{peru-class} & -- & L \\
-Federated rounds on two phones & L & S \\
-Offline evaluation and Phase 2 report & L & -- \\
+Typed-query extension & L & S \\
+Data collection, Phone A & L & N \\
+Data collection, Phone B & N & L \\
+Federated rounds on two phones & S & L \\
+Offline evaluation and Phase 2 report & L & S \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Carter wrote the Phase~1 report and contributed a valuable review pass in mid-November. That pass found that, as originally coded, Personal phones trained on all six poses, so a same-nationality pair had no genuine non-IID split. It also tightened the holdout and readiness rules, added recovery from federation resets, and allowed a reinstalled phone to reclaim its slot. Carter also operated the \texttt{peru-class} phone, collecting its pose data and running its half of every federated round.
+Carter wrote the Phase~1 report and prepared the presentation slides. In mid-November, he contributed a valuable review pass of the code. That pass found that, as originally written, one phone role trained on all six poses, so a pair of phones could end up with no genuine non-IID split. It also tightened the holdout and readiness rules, added recovery from federation resets, extended the privacy allowlist to typed-model uploads, and allowed a reinstalled phone to reclaim its slot. Carter also set up and verified Phone~B's access to the federation repository, collected Phone~B's pose data, and led the federated rounds across the two phones.
 
-Jacob designed and implemented the remainder of the system: the Android application and its five-tab workflow, the sensor and feature pipeline, the softmax trainer and model slots, the evaluation and ablation tooling, both federation transports and the Python server, the privacy guard, and the 51-test suite. Jacob also designed and built the typed-query extension, including both the abandoned MiniRocket version and its replacement, collected the \texttt{canada-personal} data, ran the offline evaluation, and wrote this report.
+Jacob designed and implemented most of the remaining system: the Android application and its five-tab workflow, the sensor and feature pipeline, the softmax trainer and model slots, the evaluation and ablation tooling, both federation transports and the Python server, the privacy guard, and the 51-test suite. Jacob also built the typed-query extension, including both the abandoned MiniRocket version and its replacement, collected Phone~A's data, ran the offline evaluation, and wrote this report.
 
 \subsection{Unaccomplished Tasks and Failures}
 Several planned items were not completed. The original MiniRocket typed-word classifier failed and was replaced, as described in Section~\ref{sec:typed}. The planned sensor ablations on \textit{real} two-phone data were not run; the ablations reported here are simulated, and the real models were trained under the \texttt{all} configuration only. The phones recorded only their own primary poses, rather than a light cover of all six as the brief suggests, which is why the probe set was needed to compare all three models on equal terms. A LAN round trip on two physical phones, typed-word federation across two phones, and per-grip and cross-device typed results also remain untested. Each of these traces to the same root cause: the work that required both phones in the same place at the same time was the work that was hardest to schedule.
@@ -326,7 +327,7 @@ Several planned items were not completed. The original MiniRocket typed-word cla
 \subsection{Lessons Learned}
 \textbf{Synchronous rounds are a coordination problem, not a networking one.} The Git transport was built so that the phones would never need to share a network or be online at the same time. In principle, this held: either phone could upload whenever it was ready. In practice, however, a round cannot advance until \textit{both} updates are in, and each round's training must start from the previous round's global model. Every round therefore required both phones, and so both of us, to complete the same step before either could move on. The three rounds themselves took about two minutes, but they could happen only once we were both sitting together with our phones. This was the single largest practical constraint on the project, and it explains why the multi-phone items in the previous subsection went unfinished. A more asynchronous scheme, in which the server aggregates whatever updates have arrived by a deadline, would have relaxed this constraint, but in our non-IID setting a one-client round yields a model that knows only half the poses.
 
-\textbf{Teamwork and division of labor.} Our largest teamwork challenge was keeping both halves of the project moving at the same pace. Tasks that were assigned in Phase~1 did not always progress on schedule, and because so much of the system depended on the work before it, the simplest way to keep the project on track was often to complete those tasks directly rather than wait. The trade-off was a heavily uneven workload. In retrospect, we would have benefited from smaller tasks with explicit deadlines, from earlier check-ins when a task stalled, and from agreeing at the outset on the times at which both phones would be available for joint work. Of note, the work that did not depend on the other member, such as the code, the tests, and the single-phone experiments, moved quickly; the work that depended on both of us was where the project slowed.
+\textbf{Teamwork and division of labor.} Our largest teamwork challenge was coordinating our schedules and keeping both halves of the project moving at the same pace. Because so much of the system depended on the components before it, some tasks planned in Phase~1 were reassigned along the way to keep the project on track, which left the workload less balanced than we had originally intended. In retrospect, we would have benefited from smaller tasks with explicit deadlines, from earlier check-ins when a task stalled, and from agreeing at the outset on the times at which both phones would be available for joint work. Of note, the work that did not depend on the other member, such as the code, the tests, and the single-phone experiments, moved quickly; the work that depended on both of us was where the project slowed.
 
 \textbf{Technical lessons.} First, the labels deserve as much attention as the model: our largest single error came from an ambiguous pose name, not from the classifier. Second, more features are not always better, as the rotation vector's heading dependence shows. Third, a simple, well-understood model is a strength in FL, as it made every aggregation result easy to verify. Fourth, building a thorough test suite, including fake servers for both transports, paid for itself many times over when the second phone was seldom available. Finally, the typed-query work showed that negative results are part of the process: the first design failed for identifiable reasons, and those reasons pointed directly to the design that worked.
 
