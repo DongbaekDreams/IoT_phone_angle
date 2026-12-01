@@ -69,7 +69,8 @@ object TypedFederation {
         val lm = l.optJSONObject("move")
         val gm = g.optJSONObject("move")
         if (lm != null && gm != null) for (k in listOf("sigmaDx", "sigmaDy", "calDx", "calDy")) gm.put(k, lm.get(k))
-        return TapModelStore.fromJson(g).copy(report = local.report)
+        // Do not copy local.report — caller must re-score the averaged weights on this phone's data.
+        return TapModelStore.fromJson(g).copy(report = null)
     }
 
     private fun avgObject(objs: List<JSONObject>, w: List<Double>): JSONObject {

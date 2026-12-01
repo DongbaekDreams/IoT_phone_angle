@@ -1,0 +1,36 @@
+% Fig: typed spotting, from motion to a flag (slide 14)
+\begin{tikzpicture}[node distance=5mm and 5mm]
+  \node[phonebox] (m)   {Motion\\accel + gyro, 200\,Hz};
+  \node[phonebox, right=of m] (r)  {Resample to\\5\,ms grid};
+  \node[phonebox, right=of r] (td) {Tap detector\\$\rightarrow$ onsets};
+  \node[phonebox, right=of td] (f) {22 features\\per tap};
+  \node[modelbox, right=of f] (pos) {Position model\\$\rightarrow (x, y)$};
+  \node[modelbox, right=of pos] (em) {Emission table\\tap $\times$ key};
+
+  \node[modelbox, below=7mm of em] (vit) {Viterbi\\per word};
+  \node[modelbox, left=of vit] (ws) {Word score\\vs background};
+  \node[decision, left=of ws] (mg) {Margin $\geq$\\threshold?};
+  \node[resultbox, left=8mm of mg] (fl) {\textbf{Flagged}\\(google / yahoo)};
+  \node[resultbox, below=4mm of mg, fill=white] (nf) {Not flagged};
+  \node[modelbox, right=of vit] (cw) {Candidate words\\+ 8 lookalikes};
+
+  \draw[flow] (m) -- (r);
+  \draw[flow] (r) -- (td);
+  \draw[flow] (td) -- (f);
+  \draw[flow] (f) -- (pos);
+  \draw[flow] (pos) -- (em);
+  \draw[flow] (em) -- (vit);
+  \draw[flow] (cw) -- (vit);
+  \draw[flow] (vit) -- (ws);
+  \draw[flow] (ws) -- (mg);
+  \draw[flow] (mg) -- node[lbl, above] {yes} (fl);
+  \draw[flow] (mg) -- node[lbl, right] {no} (nf);
+
+  % legend
+  \node[phonebox, minimum height=3mm, minimum width=4mm, inner sep=1pt, anchor=west] (l1) at ($(m.west |- nf.south)+(0,-4mm)$) {};
+  \node[lbl, right=0.5mm of l1] (t1) {signal processing};
+  \node[modelbox, minimum height=3mm, minimum width=4mm, inner sep=1pt, right=3mm of t1] (l2) {};
+  \node[lbl, right=0.5mm of l2] (t2) {models \& scoring};
+  \node[resultbox, minimum height=3mm, minimum width=4mm, inner sep=1pt, right=3mm of t2] (l3) {};
+  \node[lbl, right=0.5mm of l3] {result};
+\end{tikzpicture}

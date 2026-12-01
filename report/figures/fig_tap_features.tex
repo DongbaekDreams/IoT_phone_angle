@@ -1,0 +1,36 @@
+% Fig: each tap becomes 22 numbers (slide 15). Windows match TapStream.featuresAt().
+\begin{tikzpicture}[x=0.024cm, y=0.36cm]
+  % rows: label, start ms, end ms (equal = point at onset), count, style
+  \foreach \lab/\s/\e/\n/\sty [count=\i] in {
+      Gyro just before tap/-60/-20/3/barA,
+      Rotation 0--80\,ms/0/80/3/barB,
+      Rotation 80--150\,ms/80/150/3/barB,
+      Acceleration 0--30\,ms/0/30/3/barC,
+      Acceleration 30--100\,ms/30/100/3/barC,
+      Gyro peak 0--100\,ms/0/100/3/barD,
+      Tap strength (log energy)/0/60/1/barD,
+      Gravity direction at onset/0/0/3/barA} {
+    \pgfmathsetmacro{\yy}{-\i}
+    \node[anchor=east, font=\tiny] at (-68,\yy) {\lab};
+    \ifdim \s pt=\e pt
+      \node[draw=gray!70!black, fill=gray!20, diamond, inner sep=1.4pt] at (\s,\yy) {};
+    \else
+      \fill[\sty] (\s,\yy-0.32) rectangle (\e,\yy+0.32);
+      \draw[gray!60!black, line width=0.2pt] (\s,\yy-0.32) rectangle (\e,\yy+0.32);
+    \fi
+    \node[font=\tiny] at (172,\yy) {\n};
+  }
+  \node[font=\tiny\bfseries] at (172,0) {count};
+  \draw[gray] (162,-8.6) -- (182,-8.6);
+  \node[font=\tiny\bfseries] at (172,-9.1) {22};
+
+  % axis
+  \draw[gray!70] (-60,-8.6) -- (150,-8.6);
+  \foreach \t in {-50,0,50,100,150} {
+    \draw[gray!70] (\t,-8.6) -- (\t,-8.75);
+    \node[font=\tiny, below] at (\t,-8.7) {\t};
+  }
+  \node[font=\tiny] at (45,-10.0) {ms relative to tap onset};
+  \draw[red!60, dashed] (0,0.2) -- (0,-8.6);
+  \node[font=\tiny, text=red!70, above] at (0,0.1) {tap onset};
+\end{tikzpicture}

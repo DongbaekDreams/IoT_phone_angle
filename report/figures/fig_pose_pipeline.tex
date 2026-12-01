@@ -1,0 +1,34 @@
+% Fig: on-device pose model (slides 2 and 4)
+\begin{tikzpicture}[node distance=4mm and 4mm]
+  % sensors
+  \node[phonebox, minimum width=22mm] (grav) {Gravity \hfill 6};
+  \node[phonebox, minimum width=22mm, below=1.2mm of grav] (acc) {Accelerometer \hfill 6};
+  \node[phonebox, minimum width=22mm, below=1.2mm of acc] (gyr) {Gyroscope \hfill 6};
+  \node[phonebox, minimum width=22mm, below=1.2mm of gyr] (rot) {Rotation vector \hfill 4\\[-1pt]{\fontsize{4}{4}\selectfont\itshape mean only, no std}};
+  \node[fit=(grav)(rot), inner sep=0pt] (sens) {};
+
+  \node[phonebox, right=5mm of sens] (rec) {Record\\2\,s hold};
+  \node[phonebox, right=of rec] (ds) {Downsample\\to 64 samples};
+  \node[phonebox, right=of ds] (ms) {Mean + std\\per axis};
+  \node[phonebox, right=of ms] (x) {$\mathbf{x}\in\mathbb{R}^{22}$};
+  \node[modelbox, right=of x] (lin) {$\mathbf{z}=W\mathbf{x}+\mathbf{b}$\\6 logits};
+  \node[modelbox, right=of lin] (sm) {Softmax\\+ argmax};
+  \node[resultbox, right=of sm] (pred) {Predicted\\pose};
+
+  \draw[flow] (sens) -- (rec);
+  \draw[flow] (rec) -- (ds);
+  \draw[flow] (ds) -- (ms);
+  \draw[flow] (ms) -- (x);
+  \draw[flow] (x) -- (lin);
+  \draw[flow] (lin) -- (sm);
+  \draw[flow] (sm) -- (pred);
+
+  \begin{scope}[on background layer]
+    \node[draw=red!60, dashed, rounded corners=3pt, inner sep=2.5mm,
+          fit=(grav)(rot)(rec)(pred),
+          label={[font=\tiny, text=red!70, anchor=south west]north west:On the phone: raw sensor data never leaves}] (frame) {};
+  \end{scope}
+
+  \node[gitbox, below=7mm of lin] (shared) {Shared: $W$, $\mathbf{b}$ only};
+  \draw[flow, dashed] (lin) -- (shared);
+\end{tikzpicture}

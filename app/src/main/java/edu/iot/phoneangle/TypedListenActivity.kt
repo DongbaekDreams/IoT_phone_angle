@@ -65,6 +65,17 @@ class TypedListenActivity : AppCompatActivity() {
     private var lastFlag: TypedLabel? = null
     private var localCaught: TypedLabel? = null
     private var globalCaught: TypedLabel? = null
+    /** Session accuracy vs search-box text — only counted when the user hits Enter/search. */
+    private var sessionTotal = 0
+    private var sessionCorrect = 0
+    private var sessionLocalFlags = 0
+    private var sessionGlobalFlags = 0
+    private var scoredThisQuery = false
+    /** Last active-model score for the current tap burst (pause may fire before Enter). */
+    private var lastActiveResult: WordSpotter.Result? = null
+    private var lastActiveFlagged = false
+    /** Set on Enter; session stats wait until this is set and a score exists. */
+    private var submittedQuery: String? = null
     private val showPendingResults = Runnable {
         pendingSearch?.let { if (lastFlag == null) showResults(it) }
         pendingSearch = null
@@ -193,6 +204,7 @@ class TypedListenActivity : AppCompatActivity() {
             if (event is QueryListener.Event.Scored && event.flagged) {
                 localCaught = event.result.label
                 if (lastFlag != null) refreshCaughtLabel(event.result.tapCount)
+                tryRecordSession()
             }
             return
         }
@@ -202,6 +214,10 @@ class TypedListenActivity : AppCompatActivity() {
                     lastFlag = null
                     localCaught = null
                     globalCaught = null
+                    scoredThisQuery = false
+                    lastActiveResult = null
+                    lastActiveFlagged = false
+                    submittedQuery = null
                     binding.blockedCard.isVisible = false
                     binding.resultsCard.isVisible = false
                 }
@@ -215,6 +231,9 @@ class TypedListenActivity : AppCompatActivity() {
                 showTaps(event.result.tapCount)
                 showGuess(event.result)
                 if (binding.debugSwitch.isChecked) showDebug(event)
+                lastActiveResult = event.result
+                lastActiveFlagged = event.flagged
+                tryRecordSession()
                 if (event.flagged) {
                     lastFlag = event.result.label
                     globalCaught = event.result.label
@@ -287,6 +306,7 @@ class TypedListenActivity : AppCompatActivity() {
     private fun onSearch(text: String) {
         val query = text.trim()
         if (query.isEmpty()) return
+        submittedQuery = query
         // The verdict comes when the IMU sees the typing pause (usually within half a second).
         if (lastFlag == null) {
             pendingSearch = query
@@ -295,6 +315,43 @@ class TypedListenActivity : AppCompatActivity() {
         }
         binding.typedInput.selectAll() // next typing replaces the query, like a real search box
         if (saving) saveTuningSearch(query)
+        // Session accuracy only on Enter — if pause already scored, count now; else wait for Scored.
+        tryRecordSession()
+        if (!scoredThisQuery && dualCompare) {
+            main.postDelayed({ tryRecordSession() }, LOCAL_CATCH_WAIT_MS)
+        }
+    }
+
+    /**
+     * Count one session trial only after Enter/search. Pause-only IMU scores do not inflate this.
+     * Saved tuning trials were already Enter-only via [saveTuningSearch].
+     */
+    private fun tryRecordSession() {
+        if (scoredThisQuery) return
+        val query = submittedQuery ?: return
+        val pred = lastActiveResult?.label ?: return
+        scoredThisQuery = true
+        val truth = TypedLabel.fromCollectLabel(query)
+        sessionTotal++
+        if (truth == pred) sessionCorrect++
+        if (localCaught != null) sessionLocalFlags++
+        if (lastActiveFlagged || globalCaught != null) sessionGlobalFlags++
+        refreshSessionStats()
+    }
+
+    private fun refreshSessionStats() {
+        if (sessionTotal == 0) {
+            binding.sessionStats.isVisible = false
+            return
+        }
+        val pct = "%.0f%%".format(100f * sessionCorrect / sessionTotal)
+        val dual = if (dualCompare) {
+            getString(R.string.search_session_dual, sessionLocalFlags, sessionGlobalFlags)
+        } else {
+            ""
+        }
+        binding.sessionStats.isVisible = true
+        binding.sessionStats.text = getString(R.string.search_session_stats, sessionCorrect, sessionTotal, pct, dual)
     }
 
     private fun buildGuessRows() {

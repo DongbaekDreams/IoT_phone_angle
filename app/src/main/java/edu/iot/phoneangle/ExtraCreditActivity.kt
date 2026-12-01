@@ -93,12 +93,15 @@ class ExtraCreditActivity : AppCompatActivity() {
         executor.execute {
             // Older installs may only have the active file — mirror it into localOnly for compare.
             var local = workflow.localOnly.load()
-            val active = workflow.models.load()
+            var active = workflow.models.load()
             if (local == null && active != null) {
                 workflow.localOnly.save(active)
                 local = active
             }
             val fed = workflow.hasFederatedDistinctFromLocal()
+            if (fed && active != null) {
+                active = workflow.ensureFederatedReport(active, local)
+            }
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 localBundle = local
@@ -129,15 +132,15 @@ class ExtraCreditActivity : AppCompatActivity() {
 
     private fun renderCompareStrip() {
         val local = localBundle
-        val r = local?.report
         binding.ecCompareStrip.isVisible = local != null
         if (local == null) return
         binding.ecCompareStrip.text = if (hasFederated) {
+            val lr = local.report
+            val fr = activeBundle?.report
             getString(
                 R.string.ec_compare_strip,
-                pct(r?.queryMacroF1 ?: Float.NaN),
-                r?.liveCorrect ?: 0,
-                r?.liveQueries ?: 0,
+                pct(lr?.queryMacroF1 ?: Float.NaN),
+                pct(fr?.queryMacroF1 ?: Float.NaN),
                 activeBundle?.trainTaps ?: 0,
             )
         } else {
@@ -184,17 +187,28 @@ class ExtraCreditActivity : AppCompatActivity() {
             binding.ecResultSummary.text = err + banner + getString(R.string.ec_results_no_test, bundle.trainTaps)
             return
         }
-        binding.ecResultSummary.text = err + banner + getString(
-            R.string.ec_results_summary,
-            r.trainQueries,
-            r.valQueries,
-            r.testQueries,
-            pct(r.queryAccuracy),
-            pct(r.queryMacroF1),
-            pct(r.falseFlagRate),
-            r.cvFolds,
-            pct(r.keyAccuracy),
-        )
+        binding.ecResultSummary.text = err + banner + if (r.cvFolds > 0) {
+            getString(
+                R.string.ec_results_summary,
+                r.trainQueries,
+                r.valQueries,
+                r.testQueries,
+                pct(r.queryAccuracy),
+                pct(r.queryMacroF1),
+                pct(r.falseFlagRate),
+                r.cvFolds,
+                pct(r.keyAccuracy),
+            )
+        } else {
+            getString(
+                R.string.ec_results_summary_fixed,
+                r.testQueries,
+                pct(r.queryAccuracy),
+                pct(r.queryMacroF1),
+                pct(r.falseFlagRate),
+                pct(r.keyAccuracy),
+            )
+        }
         metric(R.string.ec_metric_query, r.queryMacroF1, pct(r.queryMacroF1))
         if (r.liveQueries > 0) {
             metric(

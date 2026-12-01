@@ -404,6 +404,7 @@
     <string name="typed_grip_one_thumb">Grip: one thumb</string>
     <string name="typed_grip_on_table">Grip: on table</string>
     <string name="ec_results_summary">Headline = query spotting (not exact key).\nCross-validated (%7$d folds) on %3$d queries: accuracy %4$s · macro-F1 %5$s · false flags %6$s\nExact key %8$s is diagnostic only (~10–15%% expected).\nDeployed model: %1$d fit · %2$d validation</string>
+    <string name="ec_results_summary_fixed">Headline = query spotting (not exact key).\nFixed model scored on %1$d queries on this phone: accuracy %2$s · macro-F1 %3$s · false flags %4$s\nExact key %5$s is diagnostic only (~10–15%% expected).</string>
     <string name="ec_results_no_test">Trained on %1$d taps. No test queries yet — collect more.</string>
     <string name="ec_model_detail">%1$d training taps · tap sensitivity %2$.1f · flag margin %3$.1f nats · scoring %4$.2f ms/query</string>
     <string name="ec_metric_tap_detect">Tap detection</string>
@@ -446,10 +447,12 @@
     <string name="ec_federate_running">Sharing and averaging…</string>
     <string name="ec_model_local">Local</string>
     <string name="ec_model_global">Federated</string>
-    <string name="ec_compare_strip">Local: query F1 %1$s · real-keyboard %2$d/%3$d\nFederated: pooled %4$d taps (holdout numbers below are from local train; Live preview shows which model catches)</string>
+    <string name="ec_compare_strip">Local F1 %1$s · Federated F1 %2$s (pooled %3$d taps)\nToggle Local | Federated for full metrics of each model on this phone\'s data.</string>
     <string name="ec_compare_local_only">Use Local | Federated above. Federated appears after Share &amp; average.</string>
     <string name="ec_federated_missing">No federated typed model yet.\n\nTrain on this phone, then tap Share &amp; average with other phones. After that, Federated shows the averaged model here and Live preview can tag catches as Local / Federated / Both.</string>
-    <string name="ec_federated_banner">Viewing federated (averaged) model · %1$d taps pooled. Offline holdout below is still from this phone\'s last local train.</string>
+    <string name="ec_federated_banner">Viewing federated (averaged) model · %1$d taps pooled. Metrics below are this model scored on this phone\'s queries (not the local CV report).</string>
+    <string name="search_session_stats">This session: %1$d/%2$d correct (%3$s)%4$s</string>
+    <string name="search_session_dual"> · Local flagged %1$d · Federated flagged %2$d</string>
     <string name="search_caught_by_local">Local</string>
     <string name="search_caught_by_global">Federated</string>
     <string name="search_caught_by_both">Both models</string>

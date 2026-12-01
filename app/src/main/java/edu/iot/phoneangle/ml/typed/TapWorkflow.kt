@@ -54,11 +54,36 @@ class TapWorkflow(context: Context) {
         if (own != null) transport.putTypedModel(clientId, TypedFederation.shareable(own).toString())
         val all = transport.fetchTypedModels().mapNotNull { runCatching { org.json.JSONObject(it) }.getOrNull() }
         check(all.isNotEmpty()) { "No typed models shared yet — train on a phone first." }
-        val global = TypedFederation.localize(TypedFederation.average(all), own)
+        val averaged = TypedFederation.localize(TypedFederation.average(all), own)
+        val trials = dataset.loadAll(TrialTask.TYPED_TAP)
+        val global = if (trials.any { it.touches.isNotEmpty() }) {
+            averaged.copy(report = TapTrainer.evaluateBundle(averaged, trials))
+        } else {
+            averaged
+        }
         models.save(global)
         prefs.edit().putBoolean(KEY_HAS_FEDERATED, true).apply()
-        return "Averaged ${all.size} phone(s), ${global.trainTaps} taps in total" +
-            if (own == null) " (no local data: using the shared model as-is)." else " (kept this phone's own calibration)."
+        val scored = global.report?.let {
+            " · this phone score acc=${"%.0f".format(it.queryAccuracy * 100)}% F1=${"%.0f".format(it.queryMacroF1 * 100)}%"
+        }.orEmpty()
+        val cal = if (own == null) " (no local data: using the shared model as-is)." else " (kept this phone's own calibration)."
+        return "Averaged ${all.size} phone(s), ${global.trainTaps} taps in total$cal$scored"
+    }
+
+    /** Re-score a saved federated model on this phone's trials if it still carries no/stale report. */
+    fun ensureFederatedReport(active: TapModelBundle, local: TapModelBundle?): TapModelBundle {
+        if (!hasFederatedDistinctFromLocal()) return active
+        val localReport = local?.report
+        val sameAsLocal = localReport != null && active.report != null &&
+            active.report.testQueries == localReport.testQueries &&
+            active.report.queryMacroF1 == localReport.queryMacroF1 &&
+            active.report.queryAccuracy == localReport.queryAccuracy
+        if (active.report != null && active.report.cvFolds == 0 && !sameAsLocal) return active
+        val trials = dataset.loadAll(TrialTask.TYPED_TAP)
+        if (trials.none { it.touches.isNotEmpty() }) return active
+        val scored = active.copy(report = TapTrainer.evaluateBundle(active, trials))
+        models.save(scored)
+        return scored
     }
 
     /**

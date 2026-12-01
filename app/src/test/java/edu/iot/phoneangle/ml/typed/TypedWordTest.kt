@@ -351,6 +351,11 @@ class TypedWordTest {
         assertEquals(bundle.position.scaler.mu.toList(), mine.position.scaler.mu.toList())
         assertEquals(bundle.threshold, mine.threshold, 1e-6f)
         assertEquals(avg.position.bx, mine.position.bx, 1e-6f)
+        assertEquals(null, mine.report) // must re-score averaged weights; do not copy local CV
+        val fixed = TapTrainer.evaluateBundle(mine, trials)
+        assertTrue(fixed.testQueries > 0)
+        assertTrue(fixed.cvFolds == 0)
+        assertTrue(fixed.queryAccuracy.isFinite())
 
         // Round-trips through JSON unchanged.
         val back = TapModelStore.fromJson(TapModelStore.toJson(bundle))

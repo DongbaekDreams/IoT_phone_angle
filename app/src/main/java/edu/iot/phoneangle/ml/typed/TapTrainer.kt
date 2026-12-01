@@ -281,6 +281,99 @@ object TapTrainer {
         )
     }
 
+    /**
+     * Score a **fixed** model (e.g. federated average) on this phone's typed trials — no retraining.
+     * Used so Extra Credit Local vs Federated tabs show real metrics for each bundle, not a copied
+     * local CV report. Detection / key metrics need Play trials with touch labels; query metrics
+     * use every non-idle recording that has touches.
+     */
+    fun evaluateBundle(bundle: TapModelBundle, trials: List<Trial>): TapEvalReport {
+        val typed = trials.filter { !isIdle(it) && it.touches.isNotEmpty() }
+        val idle = trials.filter { isIdle(it) }
+        val front = Front(
+            sensitivity = bundle.sensitivity,
+            detector = bundle.detector,
+            featureMean = bundle.featureMean,
+        ).withCenters(typed)
+        val position = bundle.position
+        val spotter = WordSpotter(position, bundle.threshold, bundle.weights)
+
+        val det = detection(typed.filter { !isLiveKeyboard(it) }, idle, front)
+        var errSum = 0f
+        var keyHits = 0
+        var rowHits = 0
+        var nTaps = 0
+        var thumbHits = 0
+        var thumbN = 0
+        for (t in typed.filter { !isLiveKeyboard(it) }) {
+            for (tap in labeledTaps(t, front)) {
+                val (px, py) = position.predict(tap.features)
+                val dx = (px - tap.x) / KeyboardLayout.KEY_W
+                val dy = (py - tap.y) / KeyboardLayout.KEY_W
+                errSum += sqrt(dx * dx + dy * dy)
+                val truth = KeyboardLayout.keyAt(tap.x, tap.y)
+                val guess = position.likelyKey(px, py)
+                if (truth == guess) keyHits++
+                if (truth.cy == guess.cy) rowHits++
+                nTaps++
+                val thumb = TapPositionModel.thumbLabel(tap)
+                if (thumb != null && position.hasThumb) {
+                    if ((position.rightThumb(position.scaled(tap.features)) > 0.5f) == thumb) thumbHits++
+                    thumbN++
+                }
+            }
+        }
+
+        val chosen = ArrayList<Pair<TypedLabel, TypedLabel>>()
+        val livePreds = ArrayList<Pair<TypedLabel, TypedLabel>>()
+        var scoreNs = 0L
+        var scored = 0
+        val classes = TypedLabel.SNIPPED
+        val confusion = Array(classes.size) { IntArray(classes.size) }
+        for (t in typed) {
+            val truth = labelOf(t)
+            val obs = observe(position, t, front)
+            val t0 = System.nanoTime()
+            val r = spotter.score(obs)
+            scoreNs += System.nanoTime() - t0
+            scored++
+            chosen += truth to r.label
+            confusion[classes.indexOf(truth)][classes.indexOf(r.label)]++
+            if (isLiveKeyboard(t)) livePreds += truth to r.label
+        }
+        fun nan(ok: Boolean, v: () -> Float) = if (ok) v() else Float.NaN
+        val others = chosen.count { it.first == TypedLabel.OTHER }
+        return TapEvalReport(
+            testQueries = chosen.size,
+            tapPrecision = nan(det.tp + det.fp > 0) { det.tp.toFloat() / (det.tp + det.fp) },
+            tapRecall = nan(det.tp + det.fn > 0) { det.tp.toFloat() / (det.tp + det.fn) },
+            idleFalseTapsPerMin = nan(det.idleMinutes > 0f) { det.idleFalseTaps / det.idleMinutes },
+            meanTapErrorKeys = nan(nTaps > 0) { errSum / nTaps },
+            keyAccuracy = nan(nTaps > 0) { keyHits.toFloat() / nTaps },
+            rowAccuracy = nan(nTaps > 0) { rowHits.toFloat() / nTaps },
+            queryAccuracy = nan(chosen.isNotEmpty()) { chosen.count { it.first == it.second }.toFloat() / chosen.size },
+            queryMacroF1 = nan(chosen.isNotEmpty()) { macroF1(chosen) },
+            falseFlagRate = if (others == 0) Float.NaN else {
+                chosen.count { it.first == TypedLabel.OTHER && it.second != TypedLabel.OTHER }.toFloat() / others
+            },
+            meanScoreMs = if (scored == 0) 0f else scoreNs / 1e6f / scored,
+            confusion = confusion,
+            sensitivity = bundle.sensitivity,
+            threshold = bundle.threshold,
+            trainQueries = 0,
+            valQueries = 0,
+            trainTaps = bundle.trainTaps,
+            thumbAccuracy = nan(thumbN > 0) { thumbHits.toFloat() / thumbN },
+            detectorThreshold = bundle.detector?.threshold ?: Float.NaN,
+            ablation = emptyList(),
+            cvFolds = 0,
+            liveQueries = livePreds.size,
+            liveCorrect = livePreds.count { it.first == it.second },
+            liveTargets = livePreds.count { it.first != TypedLabel.OTHER },
+            liveTargetsFlagged = livePreds.count { it.first != TypedLabel.OTHER && it.second == it.first },
+        )
+    }
+
     // ---- Tap detection vs. ground-truth touches -------------------------------------------
 
     data class Detection(val tp: Int, val fp: Int, val fn: Int, val idleFalseTaps: Int, val idleMinutes: Float) {
