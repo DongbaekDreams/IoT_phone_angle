@@ -72,34 +72,50 @@
 % Rubric (10 pts): background and motivation, problem definition, system overview.
 
 \subsection{Phone Poses: Motivation and Problem}
-\ex{Nearly every smartphone contains an accelerometer, a gyroscope, a gravity sensor, and a rotation-vector sensor~\cite{android2025sensors}. Together, these make each phone a capable sensing node, but the data they produce is personal. Federated learning addresses this by training a shared model in which each device learns from its own data and only model parameters are exchanged~\cite{mcmahan2017communication}. The challenge is that data across devices is rarely independent and identically distributed (non-IID), which can slow or degrade the shared model~\cite{zhao2018federated}.}
-\ex{Our task is to classify six static phone poses: screen up, screen down, portrait up, portrait down, landscape left, and landscape right. The data is split so that each phone trains on only three poses, and so neither phone can learn all six alone. The central question is therefore: \textit{can two phones with different local data learn together a model that neither could learn alone?}}
-\yours
-\noindent{\setlength{\fboxsep}{4pt}\colorbox{red}{\textcolor{white}{\bfseries\sffamily Jacob working on this}}}\par\medskip
+% \ex{Nearly every smartphone contains an accelerometer, a gyroscope, a gravity sensor, and a rotation-vector sensor~\cite{android2025sensors}. Together, these make each phone a capable sensing node, but the data they produce is personal. Federated learning addresses this by training a shared model in which each device learns from its own data and only model parameters are exchanged~\cite{mcmahan2017communication}. The challenge is that data across devices is rarely independent and identically distributed (non-IID), which can slow or degrade the shared model~\cite{zhao2018federated}.}
+% \ex{Our task is to classify six static phone poses: screen up, screen down, portrait up, portrait down, landscape left, and landscape right. The data is split so that each phone trains on only three poses, and so neither phone can learn all six alone. The central question is therefore: \textit{can two phones with different local data learn together a model that neither could learn alone?}}
+% \yours
+% \noindent{\setlength{\fboxsep}{4pt}\colorbox{red}{\textcolor{white}{\bfseries\sffamily Jacob working on this}}}\par\medskip
 For modern smartphones, accelerometers, gyroscopes, and gravity sensors are all but ubiquitous~\cite{android2025sensors}. Utilized correctly, these sensors provide an extremely rich source of information regarding the phone's environment as well as its interactions with the user. However, these data can have extreme privacy implications, such as tracking a user's location or activity. This project explores one solution to such a problem, Federated Learning (FL). In classic FL, each device trains a local model on its own data, and shares only model parameters---never raw data---with a central server~\cite{mcmahan2017communication}.
 
 Our assigned task, is to classify six static phone poses: screen up, screen down, portrait up, portrait down, landscape left, and landscape right, using the onboard sensors of two android phones, without sharing local data. The catch, is that each phone can only see half of the six poses, and thus to train a model that can classify all six poses, we must combine the local models from each phone into a single global model.
 
 \subsection{Extra Credit: Detecting Typed Words from Motion}
-\ex{A teen's privacy is important, but so is their safety. Parental-control tools usually resolve this tension by reading everything a child types or visits, which protects safety at the full cost of privacy. We asked whether a phone could instead flag only a short list of blocked website names as they are typed into a search bar, without ever reading the keys, the text, or the keyboard events.}
-\ex{The idea rests on a well-known observation: every tap moves the phone slightly, and prior work has shown that these motions can reveal which keys were pressed~\cite{cai2011touchlogger,owusu2012accessory,xu2012taplogger,miluzzo2012tapprints}. That work treats the effect as an attack. We instead turn it toward a narrow, on-device purpose: rather than reconstructing text, the phone only scores a handful of fixed words, and nothing it records leaves the device.}
-\ex{The problem is harder than the pose task in several ways. A tap lasts only 20 to 60\,ms, and the phone barely moves. Every person holds and taps differently. Our first attempt, a classifier for each whole word using sensors read at 50\,Hz, flagged nothing and lagged by more than a second. We therefore set out to answer four questions: (1) can five or six taps identify a specific word from motion alone; (2) how often does an everyday search get flagged by mistake; (3) does a model trained on one person work on another; and (4) in a federated setting, what should the phones share, and what should stay on each phone?}
-\yours
-\noindent{\setlength{\fboxsep}{4pt}\colorbox{red}{\textcolor{white}{\bfseries\sffamily Jacob working on this}}}\par\medskip
+% \ex{A teen's privacy is important, but so is their safety. Parental-control tools usually resolve this tension by reading everything a child types or visits, which protects safety at the full cost of privacy. We asked whether a phone could instead flag only a short list of blocked website names as they are typed into a search bar, without ever reading the keys, the text, or the keyboard events.}
+% \ex{The idea rests on a well-known observation: every tap moves the phone slightly, and prior work has shown that these motions can reveal which keys were pressed~\cite{cai2011touchlogger,owusu2012accessory,xu2012taplogger,miluzzo2012tapprints}. That work treats the effect as an attack. We instead turn it toward a narrow, on-device purpose: rather than reconstructing text, the phone only scores a handful of fixed words, and nothing it records leaves the device.}
+% \ex{The problem is harder than the pose task in several ways. A tap lasts only 20 to 60\,ms, and the phone barely moves. Every person holds and taps differently.  We therefore set out to answer four questions: (1) can five or six taps identify a specific word from motion alone; (2) how often does an everyday search get flagged by mistake; (3) does a model trained on one person work on another; and (4) in a federated setting, what should the phones share, and what should stay on each phone?}
+% \yours
+% \noindent{\setlength{\fboxsep}{4pt}\colorbox{red}{\textcolor{white}{\bfseries\sffamily Jacob working on this}}}\par\medskip
 
 A teen's privacy is important, but so too is their safety. Indeed, one of the most important responsibilities of parenthood is to protect one's children from harm. To this end, parents consider monitoring their children's online activities through keystroke logging, however, for many families, this level of invasion of privacy may be too much. This project explores one solution to such a problem, through building software that can instead flag specific search terms as they are typed without ever needing to read the keys. The core idea behind this approach relies on the idea that every tap moves the phone slightly, and earlier work has shown that these movements can be analyzed to identify which locations or keys on the keyboard were pressed~\cite{cai2011touchlogger,owusu2012accessory,xu2012taplogger,miluzzo2012tapprints}. In earlier work, this sort of reverse engineering was framed as an attack, however, we instead repurpose it as a minimally intrusive alternative to keystroke logging. When safety and privacy are in tension, our goal is to find a solution that maximizes the former, while minimizing the cost to the latter.
 
+This problem comes with a substantial increase in complexity, and with it difficulty, relative to the pose classification task. A single tap may only last ~20 ms and the degree to which the phone moves is slight. We therefore set out to answer three core questions:
+\begin{itemize}
+    \item Can a word be deduced from tap motion alone?
+    \item If so, with what accuracy?
+    \item Does a model trained on one person work on another?
+    \item Does federation improve accuracy?
+\end{itemize}
+
 
 \subsection{System Overview and Contributions}
-\ex{We built a native Android application in Kotlin that runs the full pipeline on each phone. Our contributions are:}
-\ex{\begin{itemize}
-\item an on-device pose pipeline, from labeled two-second trials to a softmax classifier and live inference;
-\item federated training through a private GitHub repository, in which a privacy guard allows only weights and counts to leave the phone;
-\item a sensor ablation, our required technical contribution, which identifies which sensors carry the pose signal;
-\item an IMU-only search-query spotter that flags blocked words from tap motion, with a federated tap model whose weights are shared while each phone keeps its own scaling.
-\end{itemize}}
-\yours
-\noindent{\setlength{\fboxsep}{4pt}\colorbox{red}{\textcolor{white}{\bfseries\sffamily Jacob working on this}}}\par\medskip
+% \ex{We built a native Android application in Kotlin that runs the full pipeline on each phone. Our contributions are:}
+% \ex{\begin{itemize}
+% \item an on-device pose pipeline, from labeled two-second trials to a softmax classifier and live inference;
+% \item federated training through a private GitHub repository, in which a privacy guard allows only weights and counts to leave the phone;
+% \item a sensor ablation, our required technical contribution, which identifies which sensors carry the pose signal;
+% \item an IMU-only search-query spotter that flags blocked words from tap motion, with a federated tap model whose weights are shared while each phone keeps its own scaling.
+% \end{itemize}}
+% \yours
+% \noindent{\setlength{\fboxsep}{4pt}\colorbox{red}{\textcolor{white}{\bfseries\sffamily Jacob working on this}}}\par\medskip
+
+We met project requirements by building a native Android application that runs on-device pose classification. Our unique contributions are:
+\begin{itemize}
+  \item An on-device pose classification pipeline, trained on two-second trials using a softmax classifier and live inference;
+  \item federated training through a GitHun private repository, in which a privacy guard ensures only weights and counts leave the phone;
+  \item  a sensor ablation, a small extra credit extension, which examines which sensors support pose position classification;
+  \item An IMU-only search-query spotting model that detects and flags pre-defined search terms via tap motion, coupled with a federated model for which only weights are shared.
+\end{itemize}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Methodology}
@@ -483,10 +499,14 @@ Phase 2 report & L & S \\
 \end{table}
 
 \subsection{Unaccomplished Tasks and Failures}
+\noindent{\setlength{\fboxsep}{4pt}\colorbox{red}{\textcolor{white}{\bfseries\sffamily Jacob working on this}}}\par\medskip
+
 \ex{Our first typed-word design, a MiniRocket classifier for each whole word, failed: it flagged nothing and lagged by more than a second, and was replaced as described in Section~II-F. Several multi-phone items also remain incomplete, such as a LAN round trip on two physical phones and typed-word results across different people and grips. These share a common cause: the work that needed both phones in the same place at the same time was the hardest to schedule.}
 \yours
 
 \subsection{Working with AI Assistants}
+\noindent{\setlength{\fboxsep}{4pt}\colorbox{red}{\textcolor{white}{\bfseries\sffamily Jacob working on this}}}\par\medskip
+
 \ex{We built this project with a mixture of AI coding assistants, mainly Claude Code and Cursor. How we used them followed from our backgrounds. Jacob has considerable experience working with time-series data, but little experience with Kotlin or building Android apps. The bottleneck was therefore rarely \textit{what} to build, but often \textit{how} to build it on a phone.}
 \ex{For the pose model and the ablation, we instructed the AI at the level of design: which sensors to record, that sampling rates had to match across phones so that features were comparable, how trials should be summarized, and which sensor combinations to compare. Many of the lower-level specifics, such as the exact feature layout, the learning rates, and the structure of the Android code, were proposed by the AI and accepted after review.}
 \ex{The extra credit followed a different path. The topic was entirely ours, and the first round of testing was structured around Jacob's time-series experience, using MiniRocket. It turned out to be a poor fit: there was not enough data to represent the shape of each word, and it was too slow to run and check continuously. Jacob suggested switching to a simpler model based on expected tap positions. The AI proposed ways to extend that idea, including the thumb-side and movement cues and the Viterbi alignment used to score whole words.}
@@ -494,6 +514,8 @@ Phase 2 report & L & S \\
 \yours
 
 \subsection{Lessons Learned}
+\noindent{\setlength{\fboxsep}{4pt}\colorbox{red}{\textcolor{white}{\bfseries\sffamily Jacob working on this}}}\par\medskip
+
 \ex{\textbf{Synchronous rounds are a coordination problem.} The GitHub transport meant the phones never needed to share a network. Each round, however, still needed both updates before it could advance, and the next round had to start from the new global model. Every round therefore needed both of us to sit down with our phones at the same time, which became the project's main practical constraint.}
 \ex{\textbf{Labels deserve as much attention as the model.} An early baseline confused landscape left and right, not because of the model but because the pose names were ambiguous; clarifying the instructions and re-collecting fixed it.}
 \ex{\textbf{Teamwork.} Our largest teamwork challenge was coordinating our schedules and keeping both halves of the project moving at the same pace. Because so much of the system depended on the components before it, some tasks planned in Phase~1 were reassigned along the way, which left the workload less balanced than we had originally intended. In hindsight, smaller tasks with explicit deadlines and agreed times for joint phone sessions would have helped.}
@@ -501,6 +523,8 @@ Phase 2 report & L & S \\
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusion}
+\noindent{\setlength{\fboxsep}{4pt}\colorbox{red}{\textcolor{white}{\bfseries\sffamily Jacob working on this}}}\par\medskip
+
 \ex{This project shows that federated learning provides what local training cannot in a non-IID setting: two phones that each see half of the poses produce local models limited to their own half, while a global model built from their weights alone recognizes all six (\dv{T3-A3}, \dv{T3-C3}). A small linear model was sufficient, and it kept updates small and averaging well behaved. The ablation shows that the pose task comes down to which way gravity points. The extra credit shows that motion sensors reveal more than pose: a phone can flag a blocked word from tap motion alone, which is promising for privacy-respecting parental controls, and a reminder that FL protects only what is uploaded, not what the sensors themselves make possible.}
 \yours
 
