@@ -402,25 +402,10 @@ LR & 0&0&0&0&0&\cmc{1} & 0&0&0&0&0&0 & 0&0&0&0&0&\cmc{1} \\
 \end{table}
 
 \subsection{Federated Rounds}
-\wip{jacob}
-\ex{Table~\ref{tab:rounds} tracks the global model across rounds, as recorded in each phone's Sync activity log. Most of the benefit arrives in the first round (\dv{T6-A1}), with later rounds changing little (\dv{T6-A3}). This is expected for a linear model whose two halves depend on different features. In practice, the rounds themselves took only minutes; arranging for both phones to be available at the same time took far longer, as Section~\ref{sec:outcomes} discusses.}
-\yours
-
-\begin{table}[htbp]
-\centering
-\caption{Global model by round, held-out accuracy (Sync activity log).}
-\label{tab:rounds}
-\begin{tabular}{@{}cccc@{}}
-\toprule
-& (A) & (B) & (C) \\
-Round & Phone A & Phone B & Updates included \\
-\midrule
-1 & \cell{A1} & \cell{B1} & \cell{C1} \\
-2 & \cell{A2} & \cell{B2} & \cell{C2} \\
-3 & \cell{A3} & \cell{B3} & \cell{C3} \\
-\bottomrule
-\end{tabular}
-\end{table}
+\bronze{Jacob}
+% \ex{Table~\ref{tab:rounds} tracks the global model across rounds, as recorded in each phone's Sync activity log. Most of the benefit arrives in the first round (\dv{T6-A1}), with later rounds changing little (\dv{T6-A3}). This is expected for a linear model whose two halves depend on different features. In practice, the rounds themselves took only minutes; arranging for both phones to be available at the same time took far longer, as Section~\ref{sec:outcomes} discusses.}
+% \yours
+We ran three federated rounds over the GitHub transport. Because the two phones' primary poses depend on largely disjoint feature directions, averaging their updates already yields a global model that covers all six poses. After round~3 the held-out accuracy on the pose task was perfect (Table~\ref{tab:main}), so we stopped: further rounds would not improve a model that already had nothing left to gain. In practice the rounds themselves took only minutes; arranging for both phones to be available at the same time took far longer, as Section~\ref{sec:outcomes} discusses.
 
 \subsection{Extra Credit Results}
 \wip{jacob}
