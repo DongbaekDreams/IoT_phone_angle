@@ -374,24 +374,26 @@ LR & 0&0&0&0&0&\cmc{1} & 0&0&0&0&0&0 & 0&0&0&0&0&\cmc{1} \\
 \end{tabular}
 \end{table*}
 
-\ex{Table~\ref{tab:ablation} reports the local sensor ablation on both phones (Canada and Peru). Every configuration that keeps gravity or linear acceleration reaches the same 50\% combined accuracy and 100\% poses-seen as the full feature set: each phone still only knows its own three poses, but those poses remain linearly separable. Gyroscope-only collapses to 39\% / 17\% accuracy and 78\% / 34\% poses-seen, as expected for a static hold with almost no angular rate.}
+\ex{Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Every configuration that keeps gravity or linear acceleration reaches the same 50\% combined accuracy and 100\% poses-seen as the full feature set: each phone still only knows its own three poses, but those poses remain linearly separable. Gyroscope-only collapses to 39\% / 17\% accuracy and 78\% / 34\% poses-seen, as expected for a static hold with almost no angular rate.}
 \yours
 
 \begin{table}[htbp]
 \centering
 \caption{Local sensor ablation. Accuracy is on the combined six-pose holdout; poses-seen is the fraction of that phone's trained poses recovered under each sensor mask.}
 \label{tab:ablation}
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{5pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-Sensor config & Canada acc.\ (\%) & Peru acc.\ (\%) & Canada poses (\%) & Peru poses (\%) \\
+& \multicolumn{2}{c}{Phone A} & \multicolumn{2}{c}{Phone B} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Sensor config & Acc.\ (\%) & Poses (\%) & Acc.\ (\%) & Poses (\%) \\
 \midrule
-All (default) & 50 & 50 & 100 & 100 \\
-Gravity only & 50 & 50 & 100 & 100 \\
-Gravity + rotation & 50 & 50 & 100 & 100 \\
-Accel only & 50 & 50 & 100 & 100 \\
-Accel + gyro & 50 & 50 & 100 & 100 \\
-Gyro only & 39 & 17 & 78 & 34 \\
+All (default) & 50 & 100 & 50 & 100 \\
+Gravity only & 50 & 100 & 50 & 100 \\
+Gravity + rotation & 50 & 100 & 50 & 100 \\
+Accel only & 50 & 100 & 50 & 100 \\
+Accel + gyro & 50 & 100 & 50 & 100 \\
+Gyro only & 39 & 78 & 17 & 34 \\
 \bottomrule
 \end{tabular}
 \end{table}
