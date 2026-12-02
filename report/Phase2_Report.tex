@@ -240,6 +240,10 @@ and likewise for the bias $\mathbf{b}_r$.
 \ex{To find which sensors carry the pose signal, the app's Experiments screen retrains the local model under six sensor configurations: all sensors, gravity only, gravity plus rotation, accelerometer only, accelerometer plus gyroscope, and gyroscope only. Excluded sensors are set to zero rather than removed, so the feature vector stays 22-dimensional and any two models remain compatible for averaging. Each configuration is trained on local data only and scored on the same held-out trials.}
 \yours
 
+\subsection{Experimental Protocol}
+\ex{Two physical phones took part: Phone~A (Jacob) and Phone~B (Carter), with the non-IID pose split of Table~\ref{tab:split}. Main pose results use the full feature set (\texttt{all} sensors) and three federated rounds over the GitHub transport. Held-out accuracy and confusion matrices are read from the Model summary, Sync after a global pull, Ablations Local\,/\,Federated scoring on this phone's holdout, and the exported matrices. For typed words, Local scores are on-device cross-validation on this phone's queries; Federated scores are the fixed averaged model scored on this phone (not a second CV of the peer). Query spotting---not exact key---is the primary metric; Play collects labels and Listen is live only.}
+\yours
+
 
 \subsection{Extra Credit: IMU-Only Search-Query Spotting}
 \ex{\textbf{First attempt.} Our first design treated each word as a time series and classified it with MiniRocket features~\cite{dempster2021minirocket}. It proved a poor fit for two reasons. First, there was not enough data to represent the shape of each word. Second, it was too slow to run and check continuously, lagging by more than a second. We therefore replaced it with an approach that scores individual taps and combines them into words.}
@@ -328,10 +332,7 @@ Same-key vs.\ different-key stats & \quad and movement cues \\
 \subsection{Assigned Project: Six-Pose Classification}
 \wip{Jacob}
 
-\ex{\textbf{Setup.} Two physical phones took part: Phone~A (Jacob) and Phone~B (Carter). Poses were split non-IID as in Table~\ref{tab:split}. Each trial is a two-second static hold; on each phone every fourth trial of each pose (by recording order) is held out. Models use the full feature set (\texttt{all} sensors). Federation used the GitHub transport for three rounds. Pose metrics below come from the Model held-out summary, Sync activity held-out percentages after pulling a global, Ablations Local\,/\,Federated scoring on this phone's holdout, and the exported confusion matrices.}
-\yours
-
-\ex{\textbf{Local versus federated.} Table~\ref{tab:main} summarizes held-out accuracy. Each local model is perfect on its own three poses and fails on the other phone's holdout (0\%), so only 50\% on the combined six-pose set. The federated global model is 100\% on each phone and 100\% combined. Table~\ref{tab:confusion} shows why: local~A is nonzero only on portrait down and landscape left/right, local~B only on screen up/down and portrait up, and the global matrix is the identity on all six poses.}
+\ex{Table~\ref{tab:main} summarizes held-out accuracy. Each local model is perfect on its own three poses and fails on the other phone's holdout (0\%), so only 50\% on the combined six-pose set. The federated global model is 100\% on each phone and 100\% combined. Table~\ref{tab:confusion} shows why: local~A is nonzero only on portrait down and landscape left/right, local~B only on screen up/down and portrait up, and the global matrix is the identity on all six poses.}
 \yours
 
 \begin{table}[htbp]
@@ -370,19 +371,16 @@ LR & 0&0&0&0&0&\cmc{1} & 0&0&0&0&0&0 & 0&0&0&0&0&\cmc{1} \\
 \end{tabular}
 \end{table*}
 
-\ex{\textbf{Sensor ablation.} The Ablations screen retrains under each sensor configuration and scores Local or Federated models on this phone's holdout (\texttt{test \%}, macro-F1, and F1 on poses with data). We did not complete a full two-phone ablation fill for this report; the qualitative expectation from the design is that gravity or accelerometer carries the static-pose signal while gyroscope-only should collapse, since a hold has almost no angular rate.}
+\ex{We did not complete a full two-phone sensor ablation fill for this report. From the design, gravity or accelerometer should carry the static-pose signal while gyroscope-only should collapse, since a hold has almost no angular rate.}
 \yours
 
-\ex{\textbf{Federated rounds.} We ran three federated rounds over the GitHub transport. After round~3 the held-out accuracy on the pose task was perfect (Table~\ref{tab:main}), so we stopped: further rounds would not improve a model that already had nothing left to gain. The rounds themselves took only minutes; arranging for both phones to be available at the same time took far longer, as Section~\ref{sec:outcomes} discusses.}
+\ex{After round~3 the held-out pose accuracy was already perfect (Table~\ref{tab:main}), so we stopped. The rounds themselves took only minutes; arranging for both phones to be available at the same time took far longer, as Section~\ref{sec:outcomes} discusses.}
 \yours
 
 \subsection{Extra Credit: IMU-Only Search-Query Spotting}
 \wip{Jacob}
 
-\ex{\textbf{Setup.} Typed evaluation is read from the Extra credit hub after Train (and after Share\,/\,average for the federated slot). The screen toggles Local versus Federated. For a freshly trained local model the summary is cross-validated (fold count shown in-app) on this phone's queries: accuracy, macro-F1, and false-flag rate, with the headline that query spotting---not exact key---is the main score. Exact key is labeled diagnostic. For the federated model the same screen scores that fixed averaged model on this phone's queries (not a second CV of the peer's data). Play collects labeled taps; Listen shows live session stats only and is not the held-out report.}
-\yours
-
-\ex{\textbf{Results.} Table~\ref{tab:typed} reports the query-level scores from that Extra credit compare strip and metric rows. Local query spotting reaches 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate on ordinary searches; the federated model on this phone reaches 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags. Table~\ref{tab:typedcm} is the corresponding google\,/\,yahoo\,/\,other confusion: 71.6\% of \texttt{google} queries are caught locally versus 73.9\% federated. The dominant error remains ordinary searches predicted as a blocked word.}
+\ex{Table~\ref{tab:typed} reports query-level scores. Local query spotting reaches 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate on ordinary searches; the federated model on this phone reaches 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags. Table~\ref{tab:typedcm} is the corresponding google\,/\,yahoo\,/\,other confusion: 71.6\% of \texttt{google} queries are caught locally versus 73.9\% federated. The dominant error remains ordinary searches predicted as a blocked word.}
 \yours
 
 \begin{table}[htbp]
