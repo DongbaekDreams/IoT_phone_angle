@@ -6,4 +6,5 @@
 *.log
 *.out
 *.synctex.gz
+Phase2_Report.pdf
 __pycache__/
