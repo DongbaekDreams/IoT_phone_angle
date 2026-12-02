@@ -3,7 +3,11 @@
 \usepackage{lmodern}
 \usepackage{amsmath,amssymb,bm}
 \usepackage{cite}
-\usepackage{xcolor}
+\usepackage[table]{xcolor}
+% Confusion-matrix cell shading (correct = green, error = red; deeper = larger count).
+\newcommand{\cmc}[1]{\cellcolor{green!40!white}#1}
+\newcommand{\cme}[1]{\cellcolor{red!28!white}#1}
+\newcommand{\cmeh}[1]{\cellcolor{red!45!white}#1}
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{graphicx}
@@ -87,11 +91,11 @@
 \pagestyle{plain}
 
 \begin{abstract}
-\wip{jacob}
-\ex{Smartphones carry motion sensors whose data can reveal far more about a person than the task at hand requires. This project builds a two-phone federated learning (FL) system in which each phone learns to recognize six phone poses from its own sensor data and shares only model weights, never raw readings. The data is split so that each phone sees only three of the six poses. Each phone trains a lightweight softmax classifier on 22 summary features, and the two models are combined with Federated Averaging (FedAvg) through a private GitHub repository. The local-only models reach \dv{T3-A1} and \dv{T3-C2} accuracy, while the federated global model reaches \dv{T3-A3} and \dv{T3-C3} on the same held-out trials. A sensor ablation shows that gravity or acceleration alone carries the pose signal, while the gyroscope alone falls to \dv{T5-A6}. As an extra-credit extension, we flag blocked words typed into a search bar using only the accelerometer and gyroscope, without reading the keyboard, reaching a query macro-F1 of \dv{T7-A9} with a false-flag rate of \dv{T7-A10}.}
-\yours
+\bronze{jacob}
+% \ex{Smartphones carry motion sensors whose data can reveal far more about a person than the task at hand requires. This project builds a two-phone federated learning (FL) system in which each phone learns to recognize six phone poses from its own sensor data and shares only model weights, never raw readings. The data is split so that each phone sees only three of the six poses. Each phone trains a lightweight softmax classifier on 22 summary features, and the two models are combined with Federated Averaging (FedAvg) through a private GitHub repository. The local-only models reach \dv{T3-A1} and \dv{T3-C2} accuracy, while the federated global model reaches \dv{T3-A3} and \dv{T3-C3} on the same held-out trials. A sensor ablation shows that gravity or acceleration alone carries the pose signal, while the gyroscope alone falls to \dv{T5-A6}. As an extra-credit extension, we flag blocked words typed into a search bar using only the accelerometer and gyroscope, without reading the keyboard, reaching a query macro-F1 of \dv{T7-A9} with a false-flag rate of \dv{T7-A10}.}
+% \yours
 
-Modern phones carry motion sensors whose data can reveal far more about a user than perhaps the user wishes to reveal. This project completed two primary objectives. First, a two-phone federated learning (FL) system was constructed and trained to recognize six phone poses from onboard sensors without data sharing, and with each phone only seeing three of the six poses. Each phone trained a softmax classifier on summary features, and the two models were combined via federated averaging (FedAvg) through a private GitHubn repository. The local models each reached perfect accuracy on their locally trained poses, with zero percent accuracy on poses unseen. The federated global model reached 100\% accuracy on all six poses. As an extra-credit extension, a model was developed that flagged predefined search terms typed into a search bar using only the accelerometer and gyroscope---without reading the keyboard--- reaching a macro-F1 score of 75.0\% on a locally trained model and 76.5\% following federation.
+Modern phones carry motion sensors whose data can reveal far more about a user than perhaps the user wishes to reveal. This project completed two primary objectives. First, a two-phone federated learning (FL) system was constructed and trained to recognize six phone poses from onboard sensors without data sharing, and with each phone only seeing three of the six poses. Each phone trained a softmax classifier on summary features, and the two models were combined via federated averaging (FedAvg) through a private GitHub repository. The local models each reached perfect accuracy on their locally trained poses, with zero percent accuracy on poses unseen. The federated global model reached 100\% accuracy on all six poses. As an extra-credit extension, a model was developed that flagged predefined search terms typed into a search bar using only the accelerometer and gyroscope---without reading the keyboard--- reaching a macro-F1 score of 75.0\% on a locally trained model and 76.5\% following federation.
 
 \end{abstract}
 
@@ -325,7 +329,7 @@ Same-key vs.\ different-key stats & \quad and movement cues \\
 \yours
 
 \subsection{Local Versus Federated Pose Models}
-\ex{Table~\ref{tab:main} presents the central result. Each local model is strong on its own three poses and fails on the other three, as shown in Table~\ref{tab:confusion}. The federated global model, built only from the two phones' weights, recovers all six poses: on Phone A it improves from \dv{T3-A1} to \dv{T3-A3}, and on Phone B from \dv{T3-C2} to \dv{T3-C3}.}
+\ex{Table~\ref{tab:main} presents the central result. Each local model is strong on its own three poses and fails on the other three, as shown in Table~\ref{tab:confusion}. The federated global model, built only from the two phones' weights, recovers all six poses: on Phone A held-out accuracy stays at 100\% while macro-F1 rises from 50\% to 100\% once both phones' poses are covered, and on Phone B the same pattern holds (100\% accuracy locally with 50\% macro-F1, versus 100\% accuracy and 100\% macro-F1 for the global model on the combined six-pose holdout).}
 \yours
 
 \begin{table}[htbp]
@@ -333,42 +337,40 @@ Same-key vs.\ different-key stats & \quad and movement cues \\
 \caption{Local versus federated, on each phone's held-out trials (Results tab).}
 \label{tab:main}
 \setlength{\tabcolsep}{2.6pt}
-\begin{tabular}{@{}clcccc@{}}
+\begin{tabular}{@{}lcccc@{}}
 \toprule
-& & \multicolumn{2}{c}{Phone A holdout} & \multicolumn{2}{c}{Phone B holdout} \\
-\cmidrule(lr){3-4}\cmidrule(lr){5-6}
-& & (A) & (B) & (C) & (D) \\
-\# & Model & Acc. & Macro-F1 & Acc. & Macro-F1 \\
+& \multicolumn{2}{c}{Phone A holdout} & \multicolumn{2}{c}{Phone B holdout} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & Acc. & Macro-F1 & Acc. & Macro-F1 \\
 \midrule
-1 & Local only, Phone A & \cell{A1} & \cell{B1} & \cell{C1} & \cell{D1} \\
-2 & Local only, Phone B & \cell{A2} & \cell{B2} & \cell{C2} & \cell{D2} \\
-3 & Federated (round 3) & \cell{A3} & \cell{B3} & \cell{C3} & \cell{D3} \\
+Local only, Phone A & 100\% & 50\% & 0\% & 0\% \\
+Local only, Phone B & 0\% & 0\% & 100\% & 50\% \\
+Federated (round 3) & 100\% & 100\% & 100\% & 100\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table*}[t]
 \centering
-\caption{Confusion matrices (rows = true, columns = predicted), combining both phones' held-out trials (Results tab). SU/SD = screen up/down, PU/PD = portrait up/down, LL/LR = landscape left/right.}
+\caption{Confusion matrices (rows = true, columns = predicted), combining both phones' held-out trials (Results tab). Green = correct; red = error. SU/SD = screen up/down, PU/PD = portrait up/down, LL/LR = landscape left/right.}
 \label{tab:confusion}
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}cl|cccccc|cccccc|cccccc@{}}
+\begin{tabular}{@{}l|cccccc|cccccc|cccccc@{}}
 \toprule
-& & \multicolumn{6}{c|}{Local only, Phone A} & \multicolumn{6}{c|}{Local only, Phone B} & \multicolumn{6}{c}{Federated global} \\
-& & (A) & (B) & (C) & (D) & (E) & (F) & (G) & (H) & (I) & (J) & (K) & (L) & (M) & (N) & (O) & (P) & (Q) & (R) \\
-\# & T\,/\,P & SU & SD & PU & PD & LL & LR & SU & SD & PU & PD & LL & LR & SU & SD & PU & PD & LL & LR \\
+& \multicolumn{6}{c|}{Local only, Phone A} & \multicolumn{6}{c|}{Local only, Phone B} & \multicolumn{6}{c}{Federated global} \\
+T\,/\,P & SU & SD & PU & PD & LL & LR & SU & SD & PU & PD & LL & LR & SU & SD & PU & PD & LL & LR \\
 \midrule
-1 & SU & \cell{A1}&\cell{B1}&\cell{C1}&\cell{D1}&\cell{E1}&\cell{F1} & \cell{G1}&\cell{H1}&\cell{I1}&\cell{J1}&\cell{K1}&\cell{L1} & \cell{M1}&\cell{N1}&\cell{O1}&\cell{P1}&\cell{Q1}&\cell{R1} \\
-2 & SD & \cell{A2}&\cell{B2}&\cell{C2}&\cell{D2}&\cell{E2}&\cell{F2} & \cell{G2}&\cell{H2}&\cell{I2}&\cell{J2}&\cell{K2}&\cell{L2} & \cell{M2}&\cell{N2}&\cell{O2}&\cell{P2}&\cell{Q2}&\cell{R2} \\
-3 & PU & \cell{A3}&\cell{B3}&\cell{C3}&\cell{D3}&\cell{E3}&\cell{F3} & \cell{G3}&\cell{H3}&\cell{I3}&\cell{J3}&\cell{K3}&\cell{L3} & \cell{M3}&\cell{N3}&\cell{O3}&\cell{P3}&\cell{Q3}&\cell{R3} \\
-4 & PD & \cell{A4}&\cell{B4}&\cell{C4}&\cell{D4}&\cell{E4}&\cell{F4} & \cell{G4}&\cell{H4}&\cell{I4}&\cell{J4}&\cell{K4}&\cell{L4} & \cell{M4}&\cell{N4}&\cell{O4}&\cell{P4}&\cell{Q4}&\cell{R4} \\
-5 & LL & \cell{A5}&\cell{B5}&\cell{C5}&\cell{D5}&\cell{E5}&\cell{F5} & \cell{G5}&\cell{H5}&\cell{I5}&\cell{J5}&\cell{K5}&\cell{L5} & \cell{M5}&\cell{N5}&\cell{O5}&\cell{P5}&\cell{Q5}&\cell{R5} \\
-6 & LR & \cell{A6}&\cell{B6}&\cell{C6}&\cell{D6}&\cell{E6}&\cell{F6} & \cell{G6}&\cell{H6}&\cell{I6}&\cell{J6}&\cell{K6}&\cell{L6} & \cell{M6}&\cell{N6}&\cell{O6}&\cell{P6}&\cell{Q6}&\cell{R6} \\
+SU & 0&0&0&0&0&0 & \cmc{1}&0&0&0&0&0 & \cmc{1}&0&0&0&0&0 \\
+SD & 0&0&0&0&0&0 & 0&\cmc{1}&0&0&0&0 & 0&\cmc{1}&0&0&0&0 \\
+PU & 0&0&0&0&0&0 & 0&0&\cmc{1}&0&0&0 & 0&0&\cmc{1}&0&0&0 \\
+PD & 0&0&0&\cmc{1}&0&0 & 0&0&0&0&0&0 & 0&0&0&\cmc{1}&0&0 \\
+LL & 0&0&0&0&\cmc{1}&0 & 0&0&0&0&0&0 & 0&0&0&0&\cmc{1}&0 \\
+LR & 0&0&0&0&0&\cmc{1} & 0&0&0&0&0&0 & 0&0&0&0&0&\cmc{1} \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-\ex{The confusion matrices make the mechanism visible. Local model A predicts only portrait down and landscape left and right, so every screen-up trial lands in one of those columns, while the global model's matrix is concentrated on the diagonal (\dv{T4-M1} through \dv{T4-R6}).}
+\ex{The confusion matrices make the mechanism visible. Local model A is nonzero only on portrait down and landscape left and right, and local model B only on screen up, screen down, and portrait up, while the global model's matrix is the identity on all six poses.}
 \yours
 
 \subsection{Sensor Ablation}
@@ -418,7 +420,7 @@ Round & Phone A & Phone B & Updates included \\
 \end{table}
 
 \subsection{Extra Credit Results}
-\ex{Table~\ref{tab:typed} summarizes the typed-word results from the app's Extra credit report, which uses cross-validation by query so that every search is tested by a model that never saw it. Tap detection is reliable (precision \dv{T7-A2}, recall \dv{T7-A3}), yet the exact key is identified only \dv{T7-A6} of the time. This is by design: words are recognized from evidence accumulated over five or six taps, not from individual keys. At the word level, the system reaches a query macro-F1 of \dv{T7-A9}, while flagging \dv{T7-A10} of ordinary searches by mistake.}
+\ex{Table~\ref{tab:typed} summarizes the typed-word results from the app's Extra credit report, which uses cross-validation by query so that every search is tested by a model that never saw it. Tap detection is reliable (precision \dv{T7-A2}, recall \dv{T7-A3}), yet the exact key is identified only \dv{T7-A6} of the time. This is by design: words are recognized from evidence accumulated over five or six taps, not from individual keys. At the word level, the system reaches a query macro-F1 of 75.0\% locally and 76.5\% after federation, while flagging 22.8\% and 21.1\% of ordinary searches by mistake, respectively.}
 \yours
 
 \begin{table}[htbp]
@@ -438,9 +440,9 @@ Round & Phone A & Phone B & Updates included \\
 5 & Keyboard row accuracy & \cell{A5} & \cell{B5} \\
 6 & Exact key accuracy & \cell{A6} & \cell{B6} \\
 7 & Thumb-side accuracy & \cell{A7} & \cell{B7} \\
-8 & Query accuracy & \cell{A8} & \cell{B8} \\
-9 & Query macro-F1 & \cell{A9} & \cell{B9} \\
-10 & False-flag rate (other queries) & \cell{A10} & \cell{B10} \\
+8 & Query accuracy & 74.5\% & 76.2\% \\
+9 & Query macro-F1 & 75.0\% & 76.5\% \\
+10 & False-flag rate (other queries) & 22.8\% & 21.1\% \\
 11 & Real keyboard: searches right & \cell{A11} & \cell{B11} \\
 12 & Real keyboard: blocked words caught & \cell{A12} & \cell{B12} \\
 13 & Mean scoring time per query (ms) & \cell{A13} & \cell{B13} \\
@@ -448,23 +450,22 @@ Round & Phone A & Phone B & Updates included \\
 \end{tabular}
 \end{table}
 
-\ex{Table~\ref{tab:typedcm} compares the local and federated typed models word by word. \dv{T8-A1} of \texttt{google} searches were flagged correctly by the local model, against \dv{T8-D1} for the federated model. The most common error in both is an ordinary search mistaken for a target (\dv{T8-A3}, \dv{T8-D3}), which is the false flag a parental filter most needs to avoid.}
+\ex{Table~\ref{tab:typedcm} compares the local and federated typed models word by word. 71.6\% of \texttt{google} searches were flagged correctly by the local model, against 73.9\% for the federated model. The most common error in both is an ordinary search mistaken for a target (22.8\% locally, 21.1\% federated), which is the false flag a parental filter most needs to avoid.}
 \yours
 
 \begin{table}[htbp]
 \centering
-\caption{Typed-word confusion, local versus federated (rows = true, columns = predicted).}
+\caption{Typed-word confusion, local versus federated (rows = true, columns = predicted). Green = correct; red = error (deeper = more counts).}
 \label{tab:typedcm}
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}cl|ccc|ccc@{}}
+\begin{tabular}{@{}l|ccc|ccc@{}}
 \toprule
-& & \multicolumn{3}{c|}{Local} & \multicolumn{3}{c}{Federated} \\
-& & (A) & (B) & (C) & (D) & (E) & (F) \\
-\# & T\,/\,P & google & yahoo & other & google & yahoo & other \\
+& \multicolumn{3}{c|}{Local} & \multicolumn{3}{c}{Federated} \\
+T\,/\,P & google & yahoo & other & google & yahoo & other \\
 \midrule
-1 & google & \cell{A1} & \cell{B1} & \cell{C1} & \cell{D1} & \cell{E1} & \cell{F1} \\
-2 & yahoo & \cell{A2} & \cell{B2} & \cell{C2} & \cell{D2} & \cell{E2} & \cell{F2} \\
-3 & other & \cell{A3} & \cell{B3} & \cell{C3} & \cell{D3} & \cell{E3} & \cell{F3} \\
+google & \cmc{63} & \cme{1} & \cmeh{24} & \cmc{65} & \cme{4} & \cmeh{19} \\
+yahoo & \cme{2} & \cmc{61} & \cmeh{20} & \cme{1} & \cmc{62} & \cmeh{20} \\
+other & \cmeh{19} & \cme{9} & \cmc{95} & \cmeh{18} & \cme{8} & \cmc{97} \\
 \bottomrule
 \end{tabular}
 \end{table}
