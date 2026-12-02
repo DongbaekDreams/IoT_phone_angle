@@ -326,10 +326,12 @@ Same-key vs.\ different-key stats & \quad and movement cues \\
 % Sync (activity log), and Extra credit screens.
 
 \subsection{Experimental Settings}
+\wip{jacob}
 \ex{Two physical phones took part: Phone A (Jacob) and Phone B (Carter). Trial counts are given in Table~\ref{tab:split}. Three federated rounds were run over the GitHub transport. All models are scored by held-out accuracy on each phone and on the combined six-pose holdout, with confusion matrices as reported on the app's Results tab.}
 \yours
 
 \subsection{Local Versus Federated Pose Models}
+\wip{jacob}
 \ex{Table~\ref{tab:main} presents the central result. Each local model is perfect on its own three held-out poses and scores 0\% on the other phone's holdout, so only 50\% on the combined six-pose set (Table~\ref{tab:confusion}). The federated global model, built only from the two phones' weights, is 100\% on each phone's holdout and 100\% on all six poses together.}
 \yours
 
@@ -373,6 +375,7 @@ LR & 0&0&0&0&0&\cmc{1} & 0&0&0&0&0&0 & 0&0&0&0&0&\cmc{1} \\
 \yours
 
 \subsection{Sensor Ablation}
+\wip{jacob}
 \ex{Table~\ref{tab:ablation} reports the ablation. Gravity alone and the accelerometer alone each match the full sensor set, while the gyroscope alone drops to \dv{T5-A6} on Phone A and \dv{T5-B6} on Phone B. This is expected: the gyroscope measures rotation rate, and a static hold has almost none, so its readings are noise regardless of pose. Leaving it out therefore costs the model nothing.}
 \yours
 
@@ -399,6 +402,7 @@ LR & 0&0&0&0&0&\cmc{1} & 0&0&0&0&0&0 & 0&0&0&0&0&\cmc{1} \\
 \end{table}
 
 \subsection{Federated Rounds}
+\wip{jacob}
 \ex{Table~\ref{tab:rounds} tracks the global model across rounds, as recorded in each phone's Sync activity log. Most of the benefit arrives in the first round (\dv{T6-A1}), with later rounds changing little (\dv{T6-A3}). This is expected for a linear model whose two halves depend on different features. In practice, the rounds themselves took only minutes; arranging for both phones to be available at the same time took far longer, as Section~\ref{sec:outcomes} discusses.}
 \yours
 
@@ -419,6 +423,7 @@ Round & Phone A & Phone B & Updates included \\
 \end{table}
 
 \subsection{Extra Credit Results}
+\wip{jacob}
 \ex{Table~\ref{tab:typed} summarizes the typed-word results from the app's Extra credit report, which uses cross-validation by query so that every search is tested by a model that never saw it. Tap detection is reliable (precision \dv{T7-A2}, recall \dv{T7-A3}), yet the exact key is identified only \dv{T7-A6} of the time. This is by design: words are recognized from evidence accumulated over five or six taps, not from individual keys. At the word level, the system reaches a query macro-F1 of 75.0\% locally and 76.5\% after federation, while flagging 22.8\% and 21.1\% of ordinary searches by mistake, respectively.}
 \yours
 
