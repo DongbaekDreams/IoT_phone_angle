@@ -87,6 +87,7 @@
 \pagestyle{plain}
 
 \begin{abstract}
+\wip{jacob}
 \ex{Smartphones carry motion sensors whose data can reveal far more about a person than the task at hand requires. This project builds a two-phone federated learning (FL) system in which each phone learns to recognize six phone poses from its own sensor data and shares only model weights, never raw readings. The data is split so that each phone sees only three of the six poses. Each phone trains a lightweight softmax classifier on 22 summary features, and the two models are combined with Federated Averaging (FedAvg) through a private GitHub repository. The local-only models reach \dv{T3-A1} and \dv{T3-C2} accuracy, while the federated global model reaches \dv{T3-A3} and \dv{T3-C3} on the same held-out trials. A sensor ablation shows that gravity or acceleration alone carries the pose signal, while the gyroscope alone falls to \dv{T5-A6}. As an extra-credit extension, we flag blocked words typed into a search bar using only the accelerometer and gyroscope, without reading the keyboard, reaching a query macro-F1 of \dv{T7-A9} with a false-flag rate of \dv{T7-A10}.}
 \yours
 
