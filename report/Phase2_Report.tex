@@ -28,7 +28,7 @@
 %  SECTION STATUS BADGES (argument = who has / had the section):
 %  \wip{Jacob}     RED    checked out, under work
 %  \bronze{Jacob}  BRONZE done, needs a once-over by the author
-%  \silver{Jacob}  SILVER author once-over done, needs the other author
+%  \silver{Jacob}  SILVER first, needs the other author
 %  \gold{Jacob}    GOLD   done and checked by both
 %  \statusfalse    hides every status badge (camera-ready)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -329,6 +329,7 @@ Same-key vs.\ different-key stats & \quad and movement cues \\
 \wip{jacob}
 \ex{Two physical phones took part: Phone A (Jacob) and Phone B (Carter). Trial counts are given in Table~\ref{tab:split}. Three federated rounds were run over the GitHub transport. All models are scored by held-out accuracy on each phone and on the combined six-pose holdout, with confusion matrices as reported on the app's Results tab.}
 \yours
+Two physical phones, took part: Phone A (Jacob) and Phone B (Carter). Trial counts for each
 
 \subsection{Local Versus Federated Pose Models}
 \wip{jacob}
@@ -402,7 +403,7 @@ LR & 0&0&0&0&0&\cmc{1} & 0&0&0&0&0&0 & 0&0&0&0&0&\cmc{1} \\
 \end{table}
 
 \subsection{Federated Rounds}
-\bronze{Jacob}
+\wip{Jacob}
 % \ex{Table~\ref{tab:rounds} tracks the global model across rounds, as recorded in each phone's Sync activity log. Most of the benefit arrives in the first round (\dv{T6-A1}), with later rounds changing little (\dv{T6-A3}). This is expected for a linear model whose two halves depend on different features. In practice, the rounds themselves took only minutes; arranging for both phones to be available at the same time took far longer, as Section~\ref{sec:outcomes} discusses.}
 % \yours
 We ran three federated rounds over the GitHub transport. Because the two phones' primary poses depend on largely disjoint feature directions, averaging their updates already yields a global model that covers all six poses. After round~3 the held-out accuracy on the pose task was perfect (Table~\ref{tab:main}), so we stopped: further rounds would not improve a model that already had nothing left to gain. In practice the rounds themselves took only minutes; arranging for both phones to be available at the same time took far longer, as Section~\ref{sec:outcomes} discusses.
