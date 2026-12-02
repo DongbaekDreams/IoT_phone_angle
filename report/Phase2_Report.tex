@@ -330,10 +330,13 @@ Same-key vs.\ different-key stats & \quad and movement cues \\
 % Model / Sync / Ablations for poses; Extra credit for typed words.
 
 \subsection{Assigned Project: Six-Pose Classification}
-\wip{Jacob}
+\bronze{Jacob}
 
-\ex{Table~\ref{tab:main} summarizes held-out accuracy. Each local model is perfect on its own three poses and fails on the other phone's holdout (0\%), so only 50\% on the combined six-pose set. The federated global model is 100\% on each phone and 100\% combined. Table~\ref{tab:confusion} shows why: local~A is nonzero only on portrait down and landscape left/right, local~B only on screen up/down and portrait up, and the global matrix is the identity on all six poses.}
-\yours
+% \ex{Table~\ref{tab:main} summarizes held-out accuracy. Each local model is perfect on its own three poses and fails on the other phone's holdout (0\%), so only 50\% on the combined six-pose set. The federated global model is 100\% on each phone and 100\% combined. Table~\ref{tab:confusion} shows why: local~A is nonzero only on portrait down and landscape left/right, local~B only on screen up/down and portrait up, and the global matrix is the identity on all six poses.}
+% \yours
+
+Each local model scored perfectly in its own three poses and failed completely in all cases for the other phone's position (Table~\ref{tab:main}). Following federation, the global model scored 100\% accuracy for all poses on both devices. Table~\ref{tab:confusion} shows how via a confusion matrix for each model with local~A scoring is non-zero only for portrait down, as well as landscape left/right, whereas local~Bs scores were perfectly mirrored scoring non-zero for screen up/down as well as portrait up, with the global model scoring perfectly for all poses.
+
 
 \begin{table}[htbp]
 \centering
@@ -371,8 +374,27 @@ LR & 0&0&0&0&0&\cmc{1} & 0&0&0&0&0&0 & 0&0&0&0&0&\cmc{1} \\
 \end{tabular}
 \end{table*}
 
-\ex{We did not complete a full two-phone sensor ablation fill for this report. From the design, gravity or accelerometer should carry the static-pose signal while gyroscope-only should collapse, since a hold has almost no angular rate.}
+\ex{Table~\ref{tab:ablation} reports the local sensor ablation on both phones (Canada and Peru). Every configuration that keeps gravity or linear acceleration reaches the same 50\% combined accuracy and 100\% poses-seen as the full feature set: each phone still only knows its own three poses, but those poses remain linearly separable. Gyroscope-only collapses to 39\% / 17\% accuracy and 78\% / 34\% poses-seen, as expected for a static hold with almost no angular rate.}
 \yours
+
+\begin{table}[htbp]
+\centering
+\caption{Local sensor ablation. Accuracy is on the combined six-pose holdout; poses-seen is the fraction of that phone's trained poses recovered under each sensor mask.}
+\label{tab:ablation}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Sensor config & Canada acc.\ (\%) & Peru acc.\ (\%) & Canada poses (\%) & Peru poses (\%) \\
+\midrule
+All (default) & 50 & 50 & 100 & 100 \\
+Gravity only & 50 & 50 & 100 & 100 \\
+Gravity + rotation & 50 & 50 & 100 & 100 \\
+Accel only & 50 & 50 & 100 & 100 \\
+Accel + gyro & 50 & 50 & 100 & 100 \\
+Gyro only & 39 & 17 & 78 & 34 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \ex{After round~3 the held-out pose accuracy was already perfect (Table~\ref{tab:main}), so we stopped. The rounds themselves took only minutes; arranging for both phones to be available at the same time took far longer, as Section~\ref{sec:outcomes} discusses.}
 \yours
