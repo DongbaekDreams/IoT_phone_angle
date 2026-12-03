@@ -113,7 +113,7 @@ Modern phones carry motion sensors that contain data which can reveal far more a
 % Rubric (10 pts): background and motivation, problem definition, system overview.
 
 \subsection{Phone Poses: Motivation and Problem}
-\bronze{Jacob}
+\silver{Carter}
 % \ex{Nearly every smartphone contains an accelerometer, a gyroscope, a gravity sensor, and a rotation-vector sensor~\cite{android2025sensors}. Together, these make each phone a capable sensing node, but the data they produce is personal. Federated learning addresses this by training a shared model in which each device learns from its own data and only model parameters are exchanged~\cite{mcmahan2017communication}. The challenge is that data across devices is rarely independent and identically distributed (non-IID), which can slow or degrade the shared model~\cite{zhao2018federated}.}
 % \ex{Our task is to classify six static phone poses: screen up, screen down, portrait up, portrait down, landscape left, and landscape right. The data is split so that each phone trains on only three poses, and so neither phone can learn all six alone. The central question is therefore: \textit{can two phones with different local data learn together a model that neither could learn alone?}}
 % \yours
@@ -122,25 +122,25 @@ For modern smartphones, accelerometers, gyroscopes, and gravity sensors are all 
 Our assigned task, is to classify six static phone poses: screen up, screen down, portrait up, portrait down, landscape left, and landscape right, using the onboard sensors of two android phones, without sharing local data. The catch, is that each phone can only see half of the six poses, and thus to train a model that can classify all six poses, we must combine the local models from each phone into a single global model.
 
 \subsection{Extra Credit: Detecting Typed Words from Motion}
-\bronze{Jacob}
+\silver{Carter}
 % \ex{A teen's privacy is important, but so is their safety. Parental-control tools usually resolve this tension by reading everything a child types or visits, which protects safety at the full cost of privacy. We asked whether a phone could instead flag only a short list of blocked website names as they are typed into a search bar, without ever reading the keys, the text, or the keyboard events.}
 % \ex{The idea rests on a well-known observation: every tap moves the phone slightly, and prior work has shown that these motions can reveal which keys were pressed~\cite{cai2011touchlogger,owusu2012accessory,xu2012taplogger,miluzzo2012tapprints}. That work treats the effect as an attack. We instead turn it toward a narrow, on-device purpose: rather than reconstructing text, the phone only scores a handful of fixed words, and nothing it records leaves the device.}
 % \ex{The problem is harder than the pose task in several ways. A tap lasts only 20 to 60\,ms, and the phone barely moves. Every person holds and taps differently.  We therefore set out to answer four questions: (1) can five or six taps identify a specific word from motion alone; (2) how often does an everyday search get flagged by mistake; (3) does a model trained on one person work on another; and (4) in a federated setting, what should the phones share, and what should stay on each phone?}
 % \yours
 
-A teen's privacy is important, but so too is their safety. Indeed, one of the most important responsibilities of parenthood is to protect one's children from harm. To this end, parents consider monitoring their children's online activities through keystroke logging, however, for many families, this level of invasion of privacy may be too much. This project explores one solution to such a problem, through building software that can instead flag specific search terms as they are typed without ever needing to read the keys. The core idea behind this approach relies on the idea that every tap moves the phone slightly, and earlier work has shown that these movements can be analyzed to identify which locations or keys on the keyboard were pressed~\cite{cai2011touchlogger,owusu2012accessory,xu2012taplogger,miluzzo2012tapprints}. In earlier work, this sort of reverse engineering was framed as an attack, however, we instead repurpose it as a minimally intrusive alternative to keystroke logging. When safety and privacy are in tension, our goal is to find a solution that maximizes the former, while minimizing the cost to the latter.
+A teen's privacy is important, but so too is their safety. One of the most important responsibilities of parenthood is to protect one's children from harm. To this end, parents consider monitoring their children's online activities, however, for many families, this level of invasion of privacy may be too much. This project explores one solution to such a problem, through building software that can instead flag specific search terms as they are typed without ever needing to read the keys. The core idea behind this approach relies on the idea that every tap moves the phone slightly, and earlier work has shown that these movements can be analyzed to identify which locations or keys on the keyboard were pressed~\cite{cai2011touchlogger,owusu2012accessory,xu2012taplogger,miluzzo2012tapprints}. In earlier work, this sort of reverse engineering was framed as an attack, however, we instead repurpose it as a minimally intrusive alternative to keystroke logging. When safety and privacy are in tension, our goal is to find a solution that maximizes the former, while minimizing the cost to the latter.
 
 This problem comes with a substantial increase in complexity, and with it difficulty, relative to the pose classification task. A single tap may only last ~20 ms and the degree to which the phone moves is slight. We therefore set out to answer three core questions:
 \begin{itemize}
     \item Can a word be deduced from tap motion alone?
-    \item If so, with what accuracy?
-    \item Does a model trained on one person work on another?
-    \item Does federation improve accuracy?
+    \item If so, with what accuracy, and how often does it misflag other words?
+    \item Does a model trained on one persons phone work on another persons phone?
+    \item Does using a federated model improve accuracy?
 \end{itemize}
 
 
 \subsection{System Overview and Contributions}
-\bronze{Jacob}
+\silver{Carter}
 % \ex{We built a native Android application in Kotlin that runs the full pipeline on each phone. Our contributions are:}
 % \ex{\begin{itemize}
 % \item an on-device pose pipeline, from labeled two-second trials to a softmax classifier and live inference;
@@ -150,12 +150,12 @@ This problem comes with a substantial increase in complexity, and with it diffic
 % \end{itemize}}
 % \yours
 
-We met project requirements by building a native Android application that runs on-device pose classification. Our unique contributions are:
+We met our project requirements by building a native Android application that runs on-device pose classification. Our unique contributions are:
 \begin{itemize}
-  \item An on-device pose classification pipeline, trained on two-second trials using a softmax classifier and live inference;
-  \item federated training through a GitHun private repository, in which a privacy guard ensures only weights and counts leave the phone;
-  \item  a sensor ablation, a small extra credit extension, which examines which sensors support pose position classification;
-  \item An IMU-only search-query spotting model that detects and flags pre-defined search terms via tap motion, coupled with a federated model for which only weights are shared.
+  \item An on-device pose classification pipeline, trained on many two-second trials using a softmax classifier and live inference;
+  \item Federated training through a GitHub repository, where a privacy guard ensures only weights and counts leave the phone;
+  \item A sensor ablation study which examines which sensors support pose position classification and which do not;
+  \item An IMU-only search-query spotting model that detects and flags pre-defined search terms via tap motion, coupled with a federated model that only shares model weights;
 \end{itemize}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
