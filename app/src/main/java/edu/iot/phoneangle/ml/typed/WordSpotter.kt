@@ -5,6 +5,22 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 
+// BEGINNER NOTES
+//  - Goal: given a list of taps (each with a guessed keyboard position), decide whether they
+//    spell "google" or "yahoo" (or neither).
+//  - "log-likelihood ratio (LLR)" / "margin" = a score; bigger means "this word explains the taps
+//    better than a random query would". It is measured in "nats" (just a unit; think "points").
+//  - "Viterbi alignment" = a dynamic-programming search for the best way to line up taps with
+//    letters, allowing extra taps (typos) and missed taps.
+//  - `ln` = natural logarithm. Probabilities are stored as logs so they can be added instead of
+//    multiplied (e.g. `ln(0.9f)`).
+//  - `data class` = record type. `Map<K, V>` = dictionary. `Type?` can be null. `NaN` = "not a number" (unknown).
+//  - `Array<FloatArray>` = a table (list of rows of decimals). `for (i in 0..n)` counts from 0 to n inclusive.
+//  - `when (x) { 0 -> ... }` = switch statement. `by lazy` = compute only when first needed.
+//  - SAFE TO EDIT (tuning): everything in the `companion object` at the bottom (probabilities,
+//    thresholds, word lists). Change one thing at a time and re-test; the algorithm functions
+//    above them should usually be left alone.
+
 /**
  * Decides whether one search query's taps spell a target word — keyword–filler scoring.
  *
@@ -28,8 +44,13 @@ import kotlin.math.max
  * - Real lookalike words ([COMPETITORS]) are scored too; a target must beat them as well.
  *
  * Text is never reconstructed — only fixed word hypotheses are scored.
+ *
+ * PLAIN ENGLISH: "Did these taps probably spell google or yahoo?" We try lining the taps up
+ * with the keys of each word, add up how well they fit, and compare against "just some random
+ * typing". If the best target beats everything else by at least [threshold], we flag it.
  */
 class WordSpotter(
+    /** Position model that turns tap motion into a keyboard position. */
     private val model: TapPositionModel,
     /** Required margin (nats) over background and competitors; calibrated in training. */
     val threshold: Float = DEFAULT_THRESHOLD,
@@ -50,15 +71,20 @@ class WordSpotter(
         val pRight: Float = Float.NaN,
     )
 
+    /** Outcome of scoring one query. */
     data class Result(
+        /** Final decision: GOOGLE, YAHOO or OTHER. */
         val label: TypedLabel,
         /**
          * Log-odds of "a target" vs "anything else": best target LLR minus
          * log(1 + Σ ρ·exp(competitor LLR)), with ρ = [COMPETITOR_PRIOR].
          */
         val margin: Float,
+        /** Which target scored best (google or yahoo), even if the final label is OTHER. */
         val target: TypedLabel,
+        /** Raw score for every word that was tried. */
         val scores: Map<String, Float>,
+        /** How many taps were scored. */
         val tapCount: Int,
         /**
          * Display leaning over google / yahoo / other: a softmax with the targets shifted by
@@ -67,30 +93,37 @@ class WordSpotter(
         val probabilities: Map<TypedLabel, Float> = emptyMap(),
     )
 
+    // The keyboard keys, a label->position lookup, and the log of each key's background frequency.
     private val keys = KeyboardLayout.keys
     private val keyIndex = keys.withIndex().associate { it.value.label to it.index }
     private val logPrior = FloatArray(keys.size) { i ->
         ln((KeyboardLayout.backgroundPrior[keys[i].label] ?: 0.001f).coerceAtLeast(1e-4f))
     }
+    // For each key: how likely it is typed with the right thumb (0..1).
     private val keyRight = FloatArray(keys.size) { TapPositionModel.keyRightThumb(keys[it].cx) }
 
+    /** Turn a tap's raw features into an observation (predicted position etc.). */
     fun observe(features: FloatArray, onsetNs: Long = 0L): Obs {
         val (x, y) = model.predict(features)
         val scaled = model.scaled(features)
         return Obs(x, y, scaled, onsetNs, model.rightThumb(scaled))
     }
 
+    /** Same, taking a [TapStream.Tap] directly. */
     fun observe(tap: TapStream.Tap): Obs = observe(tap.features, tap.onsetNs)
 
     /** Score a complete query (taps until the typing pause). */
     fun score(taps: List<Obs>, prefixOk: Boolean = false): Result {
+        // Only the most recent MAX_TAPS taps are considered.
         val obs = if (taps.size > MAX_TAPS) taps.takeLast(MAX_TAPS) else taps
         val emit = emissions(obs)
+        // bg[i] = how well tap i is explained by "some random key" (background model).
         val bg = FloatArray(obs.size) { i -> logSumExp(emit[i], logPrior) }
         val bgTotal = bg.sum()
         val medianGapNs = medianGap(obs)
         val moves = moves(obs)
 
+        // Score each target and competitor word; keep the best alignment over its spelling variants.
         val scores = linkedMapOf<String, Float>()
         for (word in TARGET_WORDS + COMPETITORS) {
             var best = Float.NEGATIVE_INFINITY
@@ -115,6 +148,7 @@ class WordSpotter(
         val other = otherMax + ln(otherSum).toFloat()
         // Either target is a blocked word, so google-vs-yahoo ambiguity does not block a flag.
         val margin = bestTarget - other
+        // Flag only with enough taps AND a big enough margin.
         val label = if (obs.size >= MIN_TAPS && margin >= threshold) target else TypedLabel.OTHER
         return Result(label, margin, target, scores, obs.size, leaning(g - threshold, y - threshold, other))
     }
@@ -200,6 +234,7 @@ class WordSpotter(
         val n = obs.size
         val m = path.size
         val neg = Float.NEGATIVE_INFINITY
+        // d[i][j] = best score for the first i taps aligned to the first j letters.
         val d = Array(n + 1) { FloatArray(m + 1) { neg } }
         // 0 = match, 1 = extra tap, 2 = missed tap
         val move = Array(n + 1) { ByteArray(m + 1) }
@@ -209,14 +244,17 @@ class WordSpotter(
                 if (i == 0 && j == 0) continue
                 var best = neg
                 var mv: Byte = 0
+                // Option 0: tap i matches letter j.
                 if (i > 0 && j > 0 && d[i - 1][j - 1] > neg) {
                     val v = d[i - 1][j - 1] + emit[i - 1][path[j - 1]] + MATCH_LOGP
                     if (v > best) { best = v; mv = 0 }
                 }
+                // Option 1: tap i is an extra (unwanted) tap.
                 if (i > 0 && d[i - 1][j] > neg) {
                     val v = d[i - 1][j] + bg[i - 1] + EXTRA_TAP_LOGP
                     if (v > best) { best = v; mv = 1 }
                 }
+                // Option 2: letter j had no tap (the detector missed it).
                 if (j > 0 && d[i][j - 1] > neg) {
                     val v = d[i][j - 1] + MISSED_TAP_LOGP
                     if (v > best) { best = v; mv = 2 }
@@ -277,6 +315,7 @@ class WordSpotter(
         return d[n][endJ] + bonus
     }
 
+    /** Convert the three scores into display percentages that add up to 1 (a "softmax"). */
     private fun leaning(g: Float, y: Float, other: Float): Map<TypedLabel, Float> {
         val m = max(max(g, y), other)
         val eg = exp((g - m).toDouble())
@@ -290,6 +329,7 @@ class WordSpotter(
         )
     }
 
+    /** Numerically safe log(sum of exp(e + logW)) — combines weighted probabilities kept as logs. */
     private fun logSumExp(e: FloatArray, logW: FloatArray): Float {
         var mx = Float.NEGATIVE_INFINITY
         for (k in e.indices) mx = max(mx, e[k] + logW[k])
@@ -299,11 +339,17 @@ class WordSpotter(
     }
 
     companion object {
+        /** SAFE TO EDIT: default required margin to flag a word (higher = fewer false flags, more misses). */
         const val DEFAULT_THRESHOLD = 4f
+        /** Fewest taps needed before a final flag is allowed. */
         const val MIN_TAPS = 3
+        /** Fewest taps before a mid-word (early) flag is allowed. */
         const val MIN_PREFIX = 4
+        /** Only the latest this-many taps of a query are scored. */
         const val MAX_TAPS = 24
 
+        // Log-probabilities for alignment steps (ln(0.9) means "90% likely"). SAFE TO EDIT.
+        /** A tap that correctly matches the next letter. */
         private val MATCH_LOGP = ln(0.9f)
         /** Stray tap / typo / backspace inside the query. */
         private val EXTRA_TAP_LOGP = ln(0.06f)
@@ -313,15 +359,18 @@ class WordSpotter(
          * 0.2 caught 22/37 real-keyboard blocked words vs 16/37 at 0.08, false flags ≈ unchanged.
          */
         private val MISSED_TAP_LOGP = ln(0.2f)
+        /** Cap on how much one repeated-letter comparison can add or subtract. */
         private const val REPEAT_CLIP = 2.5f
         /** A repeat gap at or below this fraction of the query's median gap earns the full bonus. */
         private const val FAST_REPEAT_RATIO = 0.5f
+        /** Cap on one movement comparison's contribution. */
         private const val MOVE_CLIP = 3f
 
         /** Variance of the step between two independent keys drawn from the letter prior. */
         private val BG_MOVE_VAR_X: Float by lazy { 2f * priorVariance { it.cx } }
         private val BG_MOVE_VAR_Y: Float by lazy { 2f * priorVariance { it.cy } }
 
+        /** Weighted variance of a key coordinate (x or y) under the letter-frequency prior. */
         private fun priorVariance(coord: (KeyboardLayout.Key) -> Float): Float {
             val prior = KeyboardLayout.backgroundPrior
             var mean = 0f
@@ -334,9 +383,11 @@ class WordSpotter(
             return v
         }
 
+        /** The words the app is trying to detect. (Changing these also needs changes in TypedLabel / the UI.) */
         val TARGET_WORDS = listOf(TypedWordBank.GOOGLE, TypedWordBank.YAHOO)
 
         /** Real queries with key paths close to a target. Also prompted as `other` in Play. */
+        // SAFE TO EDIT: add lookalike words (lowercase letters only). Each one is scored explicitly.
         val COMPETITORS = listOf("goggle", "googly", "goose", "gogo", "yoga", "yahtzee", "gmail", "youtube")
 
         /**

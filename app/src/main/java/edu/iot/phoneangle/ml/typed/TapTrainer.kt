@@ -8,6 +8,31 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.random.Random
 
+// ---------------------------------------------------------------------------------------------
+// BEGINNER NOTES (read this first)
+//  - This file is the "teacher + examiner": it takes recorded typing sessions ("trials"),
+//    trains the models, and measures how well they work.
+//  - Vocabulary:
+//      trial          = one recording (sensor samples + the known screen touches).
+//      touch          = a known finger press (time, x, y, key) from the training keyboard.
+//      tap            = a press detected from sensor motion alone.
+//      query          = one typed search (a trial with a label google / yahoo / other / idle).
+//      fold / CV      = "cross-validation": split data into groups; test each group using a model
+//                       trained on the other groups, so every test is on data the model never saw.
+//      F1 / precision / recall = standard accuracy scores (1.0 = perfect, 0 = useless).
+//      NaN            = "not a number": used here to mean "could not be computed".
+//  - Kotlin syntax you will see:
+//      `fun name(a: Type): Result { }`  a function.        `val`  fixed value, `var`  changeable value.
+//      `List<T>`  ordered list.  `Map<K,V>`  dictionary.   `Pair<A,B>`  two values; `a to b` makes one.
+//      `x?.y`  only if x is not null.   `a ?: b`  a, or b if a is null.
+//      `{ x -> ... }` / `{ it ... }`  a small anonymous function ("lambda"); `it` is its single input.
+//      `for ((a, b) in list)`  unpacks pairs.   `.filter {}` keep matching, `.map {}` transform each,
+//      `.any {}`/`.count {}`/`.sumOf {}` test/count/add up items.
+//      `data class`  simple record type;  `.copy(x = 1)` duplicates it with one change.
+//  - SAFE TO EDIT: the constants flagged "SAFE TO EDIT" (minimum counts, tolerances, grids).
+//    Avoid changing the functions' logic: the numbers in saved models depend on it.
+// ---------------------------------------------------------------------------------------------
+
 /**
  * Pure training / evaluation for the tap pipeline (no Android dependencies, unit-testable).
  *
@@ -20,12 +45,17 @@ import kotlin.random.Random
  */
 object TapTrainer {
 
+    /** A detected tap counts as matching a real touch if within this many ms. SAFE TO EDIT. */
     const val MATCH_TOLERANCE_MS = 60L
+    /** Minimum number of training queries needed to train at all. SAFE TO EDIT. */
     const val MIN_TRAIN_TRIALS = 10
+    /** Number of cross-validation groups used for evaluation. SAFE TO EDIT (more = slower). */
     const val CV_FOLDS = 5
 
+    /** Positive remainder (Kotlin's % can return negatives, this never does). */
     private fun mod(h: Int, n: Int) = ((h % n) + n) % n
 
+    /** Which cross-validation fold a recording belongs to (decided by its id, so it is stable). */
     fun foldOf(trialId: String): Int = mod(trialId.hashCode(), CV_FOLDS)
 
     /** Validation membership, independent of [foldOf] (different bits of the hash). */
@@ -38,13 +68,16 @@ object TapTrainer {
     fun labelOf(trial: Trial): TypedLabel {
         val typed = TypedLabel.fromCollectLabel(trial.label)
         if (typed != TypedLabel.OTHER) return typed
+        // Look up what the app asked the user to type ("prompt=...;" inside the notes text).
         val prompt = trial.notes.substringAfter("prompt=", "").substringBefore(';')
         val prompted = TypedLabel.fromCollectLabel(prompt)
         return if (prompted == TypedLabel.GOOGLE || prompted == TypedLabel.YAHOO) prompted else typed
     }
 
+    /** True for recordings of handling the phone without typing. */
     fun isIdle(trial: Trial): Boolean = labelOf(trial) == TypedLabel.IDLE
 
+    /** Marker stored in a trial's notes when it came from the live search page. */
     const val LIVE_KEYBOARD_NOTE = "live_system_keyboard"
 
     /** Saved from the live search page (system keyboard, labels from text changes). */
@@ -59,8 +92,10 @@ object TapTrainer {
         /** Mean raw tap features — the center before a session has enough taps. */
         val featureMean: FloatArray? = null,
     ) {
+        /** Run tap detection over a whole recording. */
         fun scan(trial: Trial) = TapStream.scan(trial.samples, sensitivity, detector)
 
+        /** Apply centering (if enabled/available) to one tap's features. */
         fun centered(trial: Trial, features: FloatArray): FloatArray {
             val c = centers?.get(trial.id) ?: featureMean ?: return features
             return TapCentering.apply(features, c)
@@ -71,6 +106,7 @@ object TapTrainer {
          * each recording is centered on the taps before it — exactly what the live listener does.
          */
         fun withCenters(history: List<Trial>): Front {
+            // Centering is off by default (see TapCentering.enabled): nothing to do then.
             if (!TapCentering.enabled) return this
             val ordered = history.sortedBy { it.samples.firstOrNull()?.timestampNs ?: 0L }
             val taps = ordered.associate { t -> t.id to scan(t).second.filter { it.onsetNs >= queryStartNs(t) } }
@@ -100,6 +136,7 @@ object TapTrainer {
         val weight: Int = 1,
     )
 
+    /** Detector examples from a training-keyboard trial: its exact touch-down times are the taps. */
     fun playExamples(trial: Trial) = DetectorExamples(trial, trial.touches.map { it.timestampNs })
 
     /**
@@ -110,10 +147,12 @@ object TapTrainer {
         if (examples.sumOf { it.positives.size } < TapDetector.MIN_TRAIN_TOUCHES) return null
         val rows = ArrayList<FloatArray>()
         val labels = ArrayList<Boolean>()
+        // Fixed random seed => the same data always gives the same model.
         val rng = Random(8223)
         for (ex in examples) {
             val stream = TapStream(
                 capacity = 64,
+                // Called for every 5 ms frame: decide if it is a positive, a kept negative, or skipped.
                 onFrame = { ns, window ->
                     val skip = ex.ignore.any { ns in (it - IGNORE_BEFORE_NS)..(it + IGNORE_AFTER_NS) }
                     if (!skip) {
@@ -143,10 +182,13 @@ object TapTrainer {
     /** The system keyboard commits a letter on finger lift, ~40–150 ms after the tap onset. */
     private const val LAG_MIN_NS = 35_000_000L
     private const val LAG_MAX_NS = 150_000_000L
+    /** Very low detector threshold used to collect candidate taps when aligning live data. */
     private const val ALIGN_THRESHOLD = 0.15f
+    /** Frames this close to an unlocatable character are skipped in detector training. */
     private const val IGNORE_BEFORE_NS = 200_000_000L
     private const val IGNORE_AFTER_NS = 30_000_000L
 
+    /** Result of aligning a live search: the trial with fixed-up touches, plus unmatched character times. */
     class Aligned(val trial: Trial, val unaligned: List<Long>)
 
     /**
@@ -207,10 +249,12 @@ object TapTrainer {
         val alignDetector: TapDetector? = null,
     )
 
+    /** Name of the configuration that was chosen on validation data. */
     const val SELECTED = "Selected on validation"
 
     /** @param history all recordings in time order, for label-free rolling centering (defaults to [typed]). */
     fun fit(typed: List<Trial>, idle: List<Trial>, history: List<Trial> = typed): Fitted {
+        // Split queries: "fit" set trains the models, "validation" set tunes thresholds/weights.
         val fitSet = typed.filter { !isValidation(it.id) }
         val valSet = typed.filter { isValidation(it.id) }
         check(fitSet.size >= MIN_TRAIN_TRIALS) {
@@ -234,12 +278,14 @@ object TapTrainer {
             // Deployment is the real keyboard: tune the threshold on its searches when there are enough.
             pickDetectorThreshold(d, if (valAligned.size >= MIN_LIVE_FOR_TUNING) valAligned else valPlay + valAligned, idle)
         }
+        // The "front end": the learned detector if one was trained, otherwise the energy fallback.
         val front = (
             learned?.let { Front(detector = it) }
                 ?: Front(sensitivity = TapStream.SENSITIVITY_GRID.maxBy { s -> detection(fitPlay, idle, Front(s)).f1 })
             ).withCenters(history)
 
         val alignedTrials = aligned.map { it.trial }.ifEmpty { fitLive }
+        // Training taps: those from the training keyboard, plus real-keyboard taps repeated LIVE_WEIGHT times.
         val taps = fitPlay.flatMap { labeledTaps(it, front) } +
             alignedTrials.flatMap { t -> labeledTaps(t, front).let { l -> List(LIVE_WEIGHT) { l }.flatten() } }
         val position = TapPositionModel.fit(taps)
@@ -251,6 +297,8 @@ object TapTrainer {
     }
 
     /**
+     * Main entry point: train on all [trials], evaluate by cross-validation, and return the
+     * deployable model with its accuracy report.
      * @param foldOf held-out fold per recording; [foldCount] folds. Default: [CV_FOLDS] by id hash.
      * Pass recording sessions instead to test on sessions (people / holds) never seen in training.
      */
@@ -260,6 +308,7 @@ object TapTrainer {
         foldOf: (Trial) -> Int = { foldOf(it.id) },
         foldCount: Int = CV_FOLDS,
     ): TapModelBundle {
+        // Typed queries (with touches) vs idle recordings (no typing, used to count false taps).
         val typed = trials.filter { !isIdle(it) && it.touches.isNotEmpty() }
         val idle = trials.filter { isIdle(it) }
 
@@ -273,6 +322,7 @@ object TapTrainer {
             acc.addFold(fitted, test, idle.filter { foldOf(it) == k })
         }
 
+        // Final model: same procedure on ALL the data.
         val final = fit(typed, idle)
         val report = acc.report(final)
         return TapModelBundle(
@@ -298,6 +348,7 @@ object TapTrainer {
         val position = bundle.position
         val spotter = WordSpotter(position, bundle.threshold, bundle.weights)
 
+        // --- Tap-level metrics (training-keyboard recordings only) ---
         val det = detection(typed.filter { !isLiveKeyboard(it) }, idle, front)
         var errSum = 0f
         var keyHits = 0
@@ -324,6 +375,7 @@ object TapTrainer {
             }
         }
 
+        // --- Query-level metrics: score every query and compare with its true label ---
         val chosen = ArrayList<Pair<TypedLabel, TypedLabel>>()
         val livePreds = ArrayList<Pair<TypedLabel, TypedLabel>>()
         var scoreNs = 0L
@@ -341,6 +393,7 @@ object TapTrainer {
             confusion[classes.indexOf(truth)][classes.indexOf(r.label)]++
             if (isLiveKeyboard(t)) livePreds += truth to r.label
         }
+        // Local helper: return v() if ok, otherwise NaN ("cannot be computed").
         fun nan(ok: Boolean, v: () -> Float) = if (ok) v() else Float.NaN
         val others = chosen.count { it.first == TypedLabel.OTHER }
         return TapEvalReport(
@@ -376,12 +429,18 @@ object TapTrainer {
 
     // ---- Tap detection vs. ground-truth touches -------------------------------------------
 
+    /**
+     * Tap-detection tally: tp = correctly found taps, fp = false alarms, fn = missed taps.
+     * precision = share of detections that were real; recall = share of real taps found;
+     * f1 = a single combined score.
+     */
     data class Detection(val tp: Int, val fp: Int, val fn: Int, val idleFalseTaps: Int, val idleMinutes: Float) {
         val precision: Float get() = if (tp + fp == 0) 0f else tp.toFloat() / (tp + fp)
         val recall: Float get() = if (tp + fn == 0) 0f else tp.toFloat() / (tp + fn)
         val f1: Float get() = if (precision + recall == 0f) 0f else 2 * precision * recall / (precision + recall)
     }
 
+    /** Run tap detection on recordings and compare against the known touches. */
     fun detection(trials: List<Trial>, idle: List<Trial>, front: Front): Detection {
         var tp = 0
         var fp = 0
@@ -403,6 +462,7 @@ object TapTrainer {
         return Detection(tp, fp + idleTaps, fn, idleTaps, idleNs / 60e9f)
     }
 
+    /** Pairs of (touch index, detected-onset index) plus the typical delay between them. */
     data class Matching(val pairs: List<Pair<Int, Int>>, val offsetNs: Long)
 
     /** Greedy one-to-one matching of touches to detected onsets after removing the median lag. */
@@ -420,6 +480,7 @@ object TapTrainer {
                 if (d <= tol) candidates += Triple(d, ti, oi)
             }
         }
+        // Closest pairs first; each touch and each onset may be used at most once.
         candidates.sortBy { it.first }
         val usedT = BooleanArray(touches.size)
         val usedO = BooleanArray(onsets.size)
@@ -465,6 +526,7 @@ object TapTrainer {
             .map { spotter.observe(front.centered(trial, it.features), it.onsetNs) }
     }
 
+    /** A chosen flag threshold with its evidence weights and the validation score it achieved. */
     data class Calibration(val threshold: Float, val weights: WordSpotter.Weights, val valMacroF1: Float)
 
     /**
@@ -477,6 +539,7 @@ object TapTrainer {
         valObs: List<Pair<TypedLabel, List<WordSpotter.Obs>>>,
         weights: WordSpotter.Weights,
     ): Calibration {
+        // Need both target and "other" examples to tune a threshold; otherwise use the default.
         val hasBoth = valObs.any { it.first != TypedLabel.OTHER } && valObs.any { it.first == TypedLabel.OTHER }
         if (!hasBoth) return Calibration(WordSpotter.DEFAULT_THRESHOLD, weights, Float.NaN)
         val probe = WordSpotter(position, 0f, weights)
@@ -485,6 +548,7 @@ object TapTrainer {
             .filter { it.isFinite() && it > 0f }
             .distinct()
             .sorted()
+        // F1 score if we flagged everything with margin >= th.
         fun f1At(th: Float) = macroF1(
             scored.map { (truth, r) ->
                 truth to if (r.margin >= th && r.tapCount >= WordSpotter.MIN_TAPS) r.target else TypedLabel.OTHER
@@ -495,6 +559,7 @@ object TapTrainer {
         return Calibration((lower + candidates[best]) / 2f, weights, f1At(candidates[best]))
     }
 
+    /** Values tried for each optional evidence weight (0 = off, 1 = full). SAFE TO EDIT. */
     val WEIGHT_GRID = floatArrayOf(0f, 0.5f, 1f)
 
     /**
@@ -507,6 +572,7 @@ object TapTrainer {
     ): Calibration {
         val thumbGrid = if (position.hasThumb) WEIGHT_GRID else floatArrayOf(0f)
         val moveGrid = if (position.move != null) WEIGHT_GRID else floatArrayOf(0f)
+        // Every combination of thumb / timing / movement weights.
         val options = thumbGrid.flatMap { th ->
             WEIGHT_GRID.flatMap { ti -> moveGrid.map { mv -> WordSpotter.Weights(th, ti, mv) } }
         }
@@ -518,6 +584,7 @@ object TapTrainer {
             )
     }
 
+    /** The "which extras help?" experiments shown in the report's ablation table. */
     private fun ablationConfigs(position: TapPositionModel) = buildList {
         add("Position only" to WordSpotter.Weights())
         add("+ double-key timing" to WordSpotter.Weights(doubleKeyTiming = 1f))
@@ -536,6 +603,7 @@ object TapTrainer {
 
     /** Pools raw counts over folds so the report covers every query once. */
     class EvalAccumulator {
+        // Running totals across all folds (tap detection, position accuracy, thumb accuracy, timing).
         private var tp = 0
         private var fp = 0
         private var fn = 0
@@ -549,6 +617,7 @@ object TapTrainer {
         private var thumbN = 0
         private var scoreNs = 0L
         private var scored = 0
+        // (truth, prediction) pairs per evidence configuration.
         private val preds = linkedMapOf<String, MutableList<Pair<TypedLabel, TypedLabel>>>()
         var folds = 0
             private set
@@ -561,6 +630,7 @@ object TapTrainer {
         /** Debug: every real-keyboard target search with tap count and scores. */
         val liveDetail = ArrayList<String>()
 
+        /** Add the results of testing one fold's held-out recordings. */
         fun addFold(f: Fitted, test: List<Trial>, idleTest: List<Trial>) {
             folds++
             // Detection P/R needs exact touch-downs, which only the training keyboard records.
@@ -614,9 +684,11 @@ object TapTrainer {
             }
         }
 
+        /** Turn the pooled counts into the final [TapEvalReport]. */
         fun report(final: Fitted): TapEvalReport {
             val chosen = preds[SELECTED].orEmpty()
             val classes = TypedLabel.SNIPPED
+            // Confusion matrix: rows = true class, columns = predicted class.
             val confusion = Array(classes.size) { IntArray(classes.size) }
             for ((truth, pred) in chosen) confusion[classes.indexOf(truth)][classes.indexOf(pred)]++
             fun nan(ok: Boolean, v: () -> Float) = if (ok) v() else Float.NaN
@@ -664,6 +736,7 @@ object TapTrainer {
             )
         }
 
+        /** Share of "other" queries that were wrongly flagged as google/yahoo (NaN if no "other" queries). */
         private fun falseFlagRate(list: List<Pair<TypedLabel, TypedLabel>>): Float {
             val others = list.count { it.first == TypedLabel.OTHER }
             if (others == 0) return Float.NaN
@@ -671,6 +744,11 @@ object TapTrainer {
         }
     }
 
+    /**
+     * Macro-averaged F1: compute the F1 score separately for google, yahoo and other, then
+     * average them, so every class counts equally regardless of how many examples it has.
+     * Input pairs are (true label, predicted label).
+     */
     fun macroF1(preds: List<Pair<TypedLabel, TypedLabel>>): Float {
         val f1s = TypedLabel.SNIPPED.map { c ->
             val tp = preds.count { it.first == c && it.second == c }
@@ -684,19 +762,27 @@ object TapTrainer {
 
 /** Held-out (test-split) numbers for the report and the Extra credit screen. */
 data class TapEvalReport(
+    /** Number of test queries scored. */
     val testQueries: Int,
+    /** Share of detected taps that were real taps. */
     val tapPrecision: Float,
+    /** Share of real taps that were detected. */
     val tapRecall: Float,
+    /** False taps per minute while the phone was just being handled. */
     val idleFalseTapsPerMin: Float,
     /** Mean distance between predicted and true tap position, in key widths. */
     val meanTapErrorKeys: Float,
     /** Nearest key to the predicted position is the true key. */
     val keyAccuracy: Float,
+    /** Share of taps placed on the correct keyboard row. */
     val rowAccuracy: Float,
+    /** Share of queries classified correctly. */
     val queryAccuracy: Float,
+    /** Class-balanced F1 over google / yahoo / other. */
     val queryMacroF1: Float,
     /** Share of `other` queries that were flagged. */
     val falseFlagRate: Float,
+    /** Average time to score one query (milliseconds). */
     val meanScoreMs: Float,
     /** Rows = truth, cols = prediction, order [TypedLabel.SNIPPED]. */
     val confusion: Array<IntArray>,
@@ -719,7 +805,9 @@ data class TapEvalReport(
     /** Test macro-F1 / false-flag rate per evidence configuration (each with its own val threshold). */
     val ablation: List<AblationRow> = emptyList(),
 ) {
+    /** Save the report as JSON. Unusable numbers (NaN/infinite) are written as null. */
     fun toJson(): JSONObject = JSONObject().apply {
+        // Local helper: put a number, or JSON null if it is not a finite number.
         fun f(k: String, v: Float) = put(k, if (v.isFinite()) v.toDouble() else JSONObject.NULL)
         put("testQueries", testQueries)
         f("tapPrecision", tapPrecision)
@@ -749,6 +837,7 @@ data class TapEvalReport(
     }
 
     companion object {
+        /** Load a report back from JSON (null/missing numbers become NaN). */
         fun fromJson(o: JSONObject): TapEvalReport {
             fun f(k: String) = if (o.isNull(k)) Float.NaN else o.optDouble(k, Double.NaN).toFloat()
             val c = o.getJSONArray("confusion")
@@ -798,6 +887,7 @@ data class AblationRow(
     val testFalseFlagRate: Float,
     val movementWeight: Float = 0f,
 ) {
+    /** Save this row as JSON (NaN scores become null). */
     fun toJson(): JSONObject = JSONObject().apply {
         put("name", name)
         put("movementWeight", movementWeight.toDouble())
@@ -809,6 +899,7 @@ data class AblationRow(
     }
 
     companion object {
+        /** Load a row back from JSON. */
         fun fromJson(o: JSONObject): AblationRow {
             fun f(k: String) = if (o.isNull(k)) Float.NaN else o.getDouble(k).toFloat()
             return AblationRow(

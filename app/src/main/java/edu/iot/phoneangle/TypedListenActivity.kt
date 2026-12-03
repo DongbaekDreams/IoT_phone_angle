@@ -39,32 +39,51 @@ import java.util.concurrent.Executors
  *
  * The search box text is display-only. It is never model input; it is saved (with the motion)
  * only when the user turns on "Save my searches for tuning".
+ *
+ * BEGINNER OVERVIEW
+ * The flow, in order:
+ *   1. onCreate builds the screen and (on a background thread) loads the trained model(s).
+ *   2. The sensor collector feeds motion samples to a "QueryListener" (the model wrapper).
+ *   3. The listener sends Events (Typing / Scored / Idle) back; [apply] turns them into UI changes.
+ *   4. [onSearch] runs when the user presses the keyboard's search key.
+ * "Dual compare" = two models run at once (federated = shown on screen, local = silent) so the
+ * screen can say which one caught the query.
+ * Layout: res/layout/activity_typed_listen.xml. Text: strings.xml (search_*, typed_listen_*).
+ *
+ * THREADS: sensor data arrives on a background "sensor thread"; anything touching views must
+ * run on the "main" thread, which is why you see `main.post { ... }` / `runOnUiThread`.
  */
 class TypedListenActivity : AppCompatActivity() {
 
-    private lateinit var binding: ActivityTypedListenBinding
-    private lateinit var collector: SensorCollector
-    private lateinit var dataset: LocalDatasetStore
+    // `lateinit` = assigned later (in onCreate) instead of at declaration.
+    private lateinit var binding: ActivityTypedListenBinding // typed access to views in the XML
+    private lateinit var collector: SensorCollector          // reads motion sensors
+    private lateinit var dataset: LocalDatasetStore          // saves recordings (tuning mode only)
     private lateinit var settings: ProjectSettings
+    // `.also { it.start() }` = create the thread and start it right away.
     private val sensorThread = HandlerThread("typed-listen-sensors").also { it.start() }
+    // Handler on the main (UI) thread: lets background code schedule UI work, now or delayed.
     private val main = Handler(Looper.getMainLooper())
-    private val loader = Executors.newSingleThreadExecutor()
+    private val loader = Executors.newSingleThreadExecutor() // background worker for file loading/saving
 
     /** Active / federated model — drives the on-screen leaning bars. */
+    // @Volatile = value written by one thread is immediately visible to others (sensor thread reads these).
+    // `QueryListener?` = nullable: null until the model finishes loading.
     @Volatile
     private var listener: QueryListener? = null
     /** Local-only model when federated is distinct — scores silently for catch attribution. */
     @Volatile
     private var localListener: QueryListener? = null
-    private var dualCompare = false
-    private var threshold = WordSpotter.DEFAULT_THRESHOLD
+    private var dualCompare = false // true when both listeners exist
+    private var threshold = WordSpotter.DEFAULT_THRESHOLD // how confident the model must be to block
+    // linkedMapOf = a lookup table that remembers insertion order: label -> its bar row on screen.
     private val guessRows = linkedMapOf<TypedLabel, ItemMetricRowBinding>()
 
     /** Text submitted with the search key, waiting for the filter's end-of-query verdict. */
     private var pendingSearch: String? = null
-    private var lastFlag: TypedLabel? = null
-    private var localCaught: TypedLabel? = null
-    private var globalCaught: TypedLabel? = null
+    private var lastFlag: TypedLabel? = null      // which target was blocked for this query (null = none)
+    private var localCaught: TypedLabel? = null   // what the local model flagged
+    private var globalCaught: TypedLabel? = null  // what the federated model flagged
     /** Session accuracy vs search-box text — only counted when the user hits Enter/search. */
     private var sessionTotal = 0
     private var sessionCorrect = 0
@@ -76,6 +95,8 @@ class TypedListenActivity : AppCompatActivity() {
     private var lastActiveFlagged = false
     /** Set on Enter; session stats wait until this is set and a score exists. */
     private var submittedQuery: String? = null
+    // A Runnable = a block of code scheduled to run later. This one shows fake results if no
+    // verdict arrived in time. `?.let { }` runs only when pendingSearch isn't null.
     private val showPendingResults = Runnable {
         pendingSearch?.let { if (lastFlag == null) showResults(it) }
         pendingSearch = null
@@ -84,10 +105,11 @@ class TypedListenActivity : AppCompatActivity() {
     // Opt-in tuning capture (motion + typed text as labels, on this phone only).
     private val recorder = TrialRecorder()
     @Volatile
-    private var saving = false
-    private var savedCount = 0
-    private var previousText = ""
+    private var saving = false      // is "Save my searches" switched on?
+    private var savedCount = 0      // saved this visit
+    private var previousText = ""   // text-box contents before the latest change
     private var lastTextChangeMs = 0L
+    // Repeating timer (re-schedules itself every 5 s). `object : Runnable { ... }` = inline class.
     private val trimRecording = object : Runnable {
         override fun run() {
             // Don't let an idle page grow one huge recording: restart when nothing is being typed.
@@ -96,23 +118,28 @@ class TypedListenActivity : AppCompatActivity() {
                 recorder.cancel()
                 startTuningRecording()
             }
-            main.postDelayed(this, 5_000L)
+            main.postDelayed(this, 5_000L) // run again in 5000 ms (5 s). SAFE EDIT POINT: interval.
         }
     }
 
+    // LIFECYCLE: onCreate runs ONCE when the screen is first created. Build the UI here.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityTypedListenBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // Keep the on-screen keyboard open, and shrink the layout so it isn't covered.
+        // `or` combines two flag values (bitwise OR).
         window.setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
         )
         dataset = LocalDatasetStore(this)
         settings = ProjectSettings(this)
-        binding.toolbar.setNavigationOnClickListener { finish() }
+        binding.toolbar.setNavigationOnClickListener { finish() } // back arrow closes screen
+        // Debug switch: show/hide the technical debug line. `_` = ignored parameter.
         binding.debugSwitch.setOnCheckedChangeListener { _, checked -> binding.debugLine.isVisible = checked }
         // Remembered across visits, so searches are not silently unsaved after reopening the page.
+        // SharedPreferences = tiny key/value storage on the phone.
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         binding.saveSwitch.isChecked = prefs.getBoolean(KEY_SAVE, false)
         setSaving(binding.saveSwitch.isChecked)
@@ -123,6 +150,8 @@ class TypedListenActivity : AppCompatActivity() {
         buildGuessRows()
         showGuess(null)
 
+        // Search key on the keyboard -> onSearch(text). Returning true = "I handled it".
+        // `?.` = safe call (skip if null); `.orEmpty()` = turn null into "".
         binding.typedInput.setOnEditorActionListener { v, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 onSearch(v.text?.toString().orEmpty())
@@ -131,23 +160,27 @@ class TypedListenActivity : AppCompatActivity() {
                 false
             }
         }
+        // Runs after EVERY text change in the search box.
         binding.typedInput.doAfterTextChanged { onTextChanged(it?.toString().orEmpty()) }
 
         // Callbacks arrive on the sensor thread; listeners do their work there.
+        // Every motion sample goes to each model (if it exists) and, when tuning, to the recorder.
         collector = SensorCollector(this) { sample ->
             listener?.offer(sample)
             localListener?.offer(sample)
             if (saving) recorder.offer(sample)
         }
 
+        // Load model files on a background thread (slow), then come back to the main thread.
         loader.execute {
             val workflow = TapWorkflow(this)
             val active = workflow.models.load()
             val local = workflow.localOnly.load()
             val dual = workflow.hasFederatedDistinctFromLocal() && local != null && active != null
             main.post {
-                if (isFinishing) return@post
+                if (isFinishing) return@post // screen already closed; do nothing
                 if (active == null) {
+                    // No trained model yet: tell the user instead of running.
                     binding.filterChip.setText(R.string.search_filter_untrained)
                     binding.verdict.setText(R.string.search_verdict_untrained)
                     return@post
@@ -156,9 +189,11 @@ class TypedListenActivity : AppCompatActivity() {
             }
         }
 
-        binding.typedInput.post { focusKeyboard() }
+        binding.typedInput.post { focusKeyboard() } // after layout, put the cursor in the box
     }
 
+    // LIFECYCLE: onResume = screen visible and active (first open or coming back).
+    // Start sensors and reset the models' internal state so old taps don't leak in.
     override fun onResume() {
         super.onResume()
         listener?.reset()
@@ -169,10 +204,13 @@ class TypedListenActivity : AppCompatActivity() {
         focusKeyboard()
     }
 
+    /** Creates the QueryListener(s) once models are loaded. Events come back via [apply]. */
     private fun installListeners(active: TapModelBundle, local: TapModelBundle?) {
         threshold = active.threshold
         dualCompare = local != null
+        // Listener callbacks happen on the sensor thread; main.post hops to the UI thread.
         listener = QueryListener(active) { event -> main.post { apply(event, fromLocal = false) } }
+        // `local?.let { ... }` = build the second listener only if a local model exists.
         localListener = local?.let { bundle ->
             QueryListener(bundle) { event -> main.post { apply(event, fromLocal = true) } }
         }
@@ -181,6 +219,8 @@ class TypedListenActivity : AppCompatActivity() {
         )
     }
 
+    // LIFECYCLE: onPause = screen leaving the foreground. Cancel timers, stop sensors, and drop
+    // any unfinished recording.
     override fun onPause() {
         main.removeCallbacks(showPendingResults)
         main.removeCallbacks(trimRecording)
@@ -189,6 +229,7 @@ class TypedListenActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    // LIFECYCLE: onDestroy = screen permanently closed. Shut down background threads.
     override fun onDestroy() {
         loader.shutdownNow()
         sensorThread.quitSafely()
@@ -197,10 +238,16 @@ class TypedListenActivity : AppCompatActivity() {
 
     // ---- Filter events -------------------------------------------------------------------
 
+    /**
+     * Handles one event from a model. Runs on the main thread.
+     * Event kinds: Typing (a tap was seen), Idle (nothing), Scored (a typing burst ended and the
+     * model produced a verdict: blocked or allowed).
+     */
     private fun apply(event: QueryListener.Event, fromLocal: Boolean) {
         if (isFinishing) return
         // Local listener only contributes catch attribution; UI follows the active/federated model.
         if (fromLocal) {
+            // `is X` = "is this event of type X?" (and then smart-casts so you can use its fields).
             if (event is QueryListener.Event.Scored && event.flagged) {
                 localCaught = event.result.label
                 if (lastFlag != null) refreshCaughtLabel(event.result.tapCount)
@@ -208,9 +255,11 @@ class TypedListenActivity : AppCompatActivity() {
             }
             return
         }
+        // `when (event)` = Kotlin's switch over event types.
         when (event) {
             is QueryListener.Event.Typing -> {
                 if (event.taps == 1) {
+                    // First tap of a new query: reset all per-query state and hide old cards.
                     lastFlag = null
                     localCaught = null
                     globalCaught = null
@@ -223,10 +272,11 @@ class TypedListenActivity : AppCompatActivity() {
                 }
                 showTaps(event.taps)
                 showGuess(event.guess)
+                // Which of google/yahoo/other has the highest probability? `?:` = fallback if empty.
                 val lean = event.guess.probabilities.maxByOrNull { it.value }?.key ?: TypedLabel.OTHER
                 binding.verdict.text = getString(R.string.search_verdict_leaning, nameOf(lean))
             }
-            QueryListener.Event.Idle -> Unit
+            QueryListener.Event.Idle -> Unit // `Unit` = do nothing
             is QueryListener.Event.Scored -> {
                 showTaps(event.result.tapCount)
                 showGuess(event.result)
@@ -235,6 +285,7 @@ class TypedListenActivity : AppCompatActivity() {
                 lastActiveFlagged = event.flagged
                 tryRecordSession()
                 if (event.flagged) {
+                    // BLOCKED: show the "Search blocked" card.
                     lastFlag = event.result.label
                     globalCaught = event.result.label
                     showBlocked(event.result.label, event.result.tapCount)
@@ -247,9 +298,11 @@ class TypedListenActivity : AppCompatActivity() {
                 } else {
                     // Federated allowed; local may still have flagged — wait a beat for attribution.
                     if (dualCompare) {
+                        // SAFE EDIT POINT: LOCAL_CATCH_WAIT_MS (bottom of file) = how long to wait.
                         main.postDelayed({
                             if (isFinishing || lastFlag != null) return@postDelayed
                             if (localCaught != null) {
+                                // `!!` = "I'm sure this isn't null" (crashes if it is).
                                 lastFlag = localCaught
                                 showBlocked(localCaught!!, event.result.tapCount)
                                 binding.verdict.text = getString(
@@ -259,6 +312,7 @@ class TypedListenActivity : AppCompatActivity() {
                                     getString(R.string.search_caught_by_local),
                                 )
                             } else {
+                                // Nobody blocked it: show the pretend results.
                                 binding.verdict.text =
                                     getString(R.string.search_verdict_allowed, event.result.tapCount)
                                 pendingSearch?.let { showResults(it) }
@@ -279,6 +333,8 @@ class TypedListenActivity : AppCompatActivity() {
         }
     }
 
+    /** Text saying which model(s) caught the query (local, federated/global, or both). */
+    // `= when { ... }` is a function whose body is a single if/else-if chain (first true wins).
     private fun caughtByLabel(): String = when {
         !dualCompare -> getString(R.string.search_caught_by_local)
         localCaught != null && globalCaught != null -> getString(R.string.search_caught_by_both)
@@ -287,8 +343,9 @@ class TypedListenActivity : AppCompatActivity() {
         else -> getString(R.string.search_caught_by_both)
     }
 
+    /** Re-writes the blocked-card text after late info about who caught it. */
     private fun refreshCaughtLabel(taps: Int) {
-        val label = lastFlag ?: return
+        val label = lastFlag ?: return // `?: return` = "if null, exit this function"
         binding.blockedBody.text = getString(
             R.string.search_blocked_body_by,
             label.displayName,
@@ -303,6 +360,7 @@ class TypedListenActivity : AppCompatActivity() {
         )
     }
 
+    /** User pressed the keyboard's search key. */
     private fun onSearch(text: String) {
         val query = text.trim()
         if (query.isEmpty()) return
@@ -311,6 +369,7 @@ class TypedListenActivity : AppCompatActivity() {
         if (lastFlag == null) {
             pendingSearch = query
             main.removeCallbacks(showPendingResults)
+            // If no verdict arrives in RESULTS_FALLBACK_MS, show the pretend results anyway.
             main.postDelayed(showPendingResults, RESULTS_FALLBACK_MS)
         }
         binding.typedInput.selectAll() // next typing replaces the query, like a real search box
@@ -327,11 +386,11 @@ class TypedListenActivity : AppCompatActivity() {
      * Saved tuning trials were already Enter-only via [saveTuningSearch].
      */
     private fun tryRecordSession() {
-        if (scoredThisQuery) return
-        val query = submittedQuery ?: return
-        val pred = lastActiveResult?.label ?: return
+        if (scoredThisQuery) return // already counted
+        val query = submittedQuery ?: return // Enter not pressed yet
+        val pred = lastActiveResult?.label ?: return // no model verdict yet
         scoredThisQuery = true
-        val truth = TypedLabel.fromCollectLabel(query)
+        val truth = TypedLabel.fromCollectLabel(query) // what the typed text really was
         sessionTotal++
         if (truth == pred) sessionCorrect++
         if (localCaught != null) sessionLocalFlags++
@@ -339,11 +398,13 @@ class TypedListenActivity : AppCompatActivity() {
         refreshSessionStats()
     }
 
+    /** Updates the "x/y correct (pct)" line; hidden until at least one query counted. */
     private fun refreshSessionStats() {
         if (sessionTotal == 0) {
             binding.sessionStats.isVisible = false
             return
         }
+        // "%.0f%%" = number with no decimals followed by a literal % sign.
         val pct = "%.0f%%".format(100f * sessionCorrect / sessionTotal)
         val dual = if (dualCompare) {
             getString(R.string.search_session_dual, sessionLocalFlags, sessionGlobalFlags)
@@ -354,8 +415,10 @@ class TypedListenActivity : AppCompatActivity() {
         binding.sessionStats.text = getString(R.string.search_session_stats, sessionCorrect, sessionTotal, pct, dual)
     }
 
+    /** Creates the three probability bars (google / yahoo / other) once at startup. */
     private fun buildGuessRows() {
         binding.guessRows.removeAllViews()
+        // SAFE EDIT POINT: change which labels get a bar (order = display order).
         for (label in listOf(TypedLabel.GOOGLE, TypedLabel.YAHOO, TypedLabel.OTHER)) {
             val row = ItemMetricRowBinding.inflate(layoutInflater, binding.guessRows, false)
             row.metricName.text = nameOf(label)
@@ -364,10 +427,13 @@ class TypedListenActivity : AppCompatActivity() {
         }
     }
 
+    /** Display name for a label; OTHER is shown with its own string (search_other_label in strings.xml). */
     private fun nameOf(label: TypedLabel): String =
         if (label == TypedLabel.OTHER) getString(R.string.search_other_label) else label.displayName
 
+    /** Fills each bar with the model's probability (0-100%). Null result = clear bars. */
     private fun showGuess(result: WordSpotter.Result?) {
+        // `(label, row)` destructures each map entry into key and value.
         for ((label, row) in guessRows) {
             val p = result?.probabilities?.get(label) ?: 0f
             row.metricBar.progress = (p * 100).toInt()
@@ -375,11 +441,14 @@ class TypedListenActivity : AppCompatActivity() {
         }
     }
 
+    /** Shows "N taps" and one dot per tap (up to MAX_DOTS). */
     private fun showTaps(n: Int) {
         binding.tapCount.text = getString(R.string.search_tap_count, n)
         val dots = binding.tapDots
+        // Convert dp (device-independent size) to real pixels. SAFE EDIT POINT: 10 = dot size, 5 = gap (dp).
         val size = (10 * resources.displayMetrics.density).toInt()
         val gap = (5 * resources.displayMetrics.density).toInt()
+        // Add dots until there are n, then remove extras. `.apply { ... }` configures the object it's called on.
         while (dots.childCount < n && dots.childCount < MAX_DOTS) {
             dots.addView(
                 View(this).apply { setBackgroundResource(R.drawable.bg_dot) },
@@ -389,6 +458,7 @@ class TypedListenActivity : AppCompatActivity() {
         while (dots.childCount > n) dots.removeViewAt(dots.childCount - 1)
     }
 
+    /** Shows the "Search blocked" card (hides the pretend results). Title: search_blocked_title in strings.xml. */
     private fun showBlocked(label: TypedLabel, taps: Int) {
         binding.resultsCard.isVisible = false
         binding.blockedTitle.setText(R.string.search_blocked_title)
@@ -401,14 +471,17 @@ class TypedListenActivity : AppCompatActivity() {
         binding.blockedCard.isVisible = true
     }
 
+    /** Shows the pretend search-results card (unless the blocked card is already up). */
     private fun showResults(query: String) {
         if (binding.blockedCard.isVisible) return
         binding.resultsTitle.text = getString(R.string.search_results_title, query)
         binding.resultsCard.isVisible = true
     }
 
+    /** Debug line (only when the Debug switch is on): raw scores, margin, threshold, timing. */
     private fun showDebug(e: QueryListener.Event.Scored) {
         val s = e.result.scores
+        // Highest-scoring competitor of google/yahoo.
         val bestOther = WordSpotter.COMPETITORS.maxBy { s.getValue(it) }
         binding.debugLine.text = getString(
             R.string.typed_listen_debug_line,
@@ -420,18 +493,21 @@ class TypedListenActivity : AppCompatActivity() {
             e.result.margin,
             threshold,
             e.scoreMs,
+            // `"${...}"` inserts a value into text. Optional suffixes are added with if/else expressions.
         ) + (if (e.early) " · early" else "") + (if (e.carried) " · joined across pause" else "") +
             " · pause ${listener?.queryGapMs ?: 0} ms"
     }
 
     // ---- Opt-in tuning capture -----------------------------------------------------------
 
+    /** Turns "Save my searches for tuning" on/off. On = start recording; off = discard recording. */
     private fun setSaving(on: Boolean) {
         saving = on
         if (on) startTuningRecording() else if (recorder.isRecording) recorder.cancel()
         showSaveStatus()
     }
 
+    /** Updates the line under the switch: how many searches saved this visit and in total. */
     private fun showSaveStatus() {
         val total = getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_SAVED_TOTAL, 0)
         binding.saveStatus.text = if (saving) {
@@ -441,6 +517,7 @@ class TypedListenActivity : AppCompatActivity() {
         }
     }
 
+    /** Begins a new tuning recording tagged with the grip chosen in the Play screen. */
     private fun startTuningRecording() {
         if (recorder.isRecording) return
         recorder.start(
@@ -462,6 +539,9 @@ class TypedListenActivity : AppCompatActivity() {
         previousText = text
         if (!saving || !recorder.isRecording) return
         val now = SystemClock.elapsedRealtimeNanos()
+        // Work out what key was pressed by comparing old and new text:
+        //  one char longer = that char typed; length 1 = typed over a selection;
+        //  one char shorter = backspace; anything else (paste etc.) = ignore (null -> return).
         val key = when {
             text.length == before.length + 1 && text.startsWith(before) -> text.last().toString()
             text.length == 1 -> text // typed over a selected query
@@ -469,42 +549,51 @@ class TypedListenActivity : AppCompatActivity() {
             else -> null
         } ?: return
         val label = if (key == " ") TouchLabel.KEY_SPACE else key.lowercase()
-        val k = KeyboardLayout.key(label) ?: return
+        val k = KeyboardLayout.key(label) ?: return // unknown key: skip
         recorder.offerTouch(TouchLabel(now, k.cx, k.cy, k.label))
     }
 
+    /** Called on search press while tuning: closes out and saves the current recording. */
     private fun saveTuningSearch(query: String) {
         if (!recorder.isRecording) return
+        // `!!` = assert non-null (the Enter key always exists in the layout).
         val enter = KeyboardLayout.key(TouchLabel.KEY_ENTER)!!
         recorder.offerTouch(TouchLabel(SystemClock.elapsedRealtimeNanos(), enter.cx, enter.cy, enter.label))
         // Keep recording briefly so the search tap's motion window is complete.
         main.postDelayed({
             if (!saving || !recorder.isRecording) return@postDelayed
             val trial = recorder.stop()
+            // Save on the background thread; `.copy(label = ...)` makes a duplicate with a new label.
             loader.execute { dataset.save(trial.copy(label = query.lowercase())) }
             savedCount++
             val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             prefs.edit().putInt(KEY_SAVED_TOTAL, prefs.getInt(KEY_SAVED_TOTAL, 0) + 1).apply()
             showSaveStatus()
-            startTuningRecording()
+            startTuningRecording() // begin the next recording right away
         }, TAIL_MS)
     }
 
+    /** Puts the cursor in the search box and opens the system keyboard. */
     private fun focusKeyboard() {
         binding.typedInput.requestFocus()
-        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager // `as` = cast to a type
         imm.showSoftInput(binding.typedInput, InputMethodManager.SHOW_IMPLICIT)
     }
 
+    // `companion object` = Kotlin's version of Java "static": constants shared by the class.
+    // `const val` = fixed at compile time; trailing "L" = Long number; `1_500` = 1500 (underscores
+    // only help reading). All *_MS values are milliseconds (1000 ms = 1 second).
     companion object {
-        private const val PREFS = "typed_listen"
-        private const val KEY_SAVE = "save_for_tuning"
-        private const val KEY_SAVED_TOTAL = "saved_total"
+        private const val PREFS = "typed_listen"           // storage file name
+        private const val KEY_SAVE = "save_for_tuning"     // remembers the save switch
+        private const val KEY_SAVED_TOTAL = "saved_total"  // remembers lifetime saved count
+        // SAFE EDIT POINT: how long to wait for a model verdict before showing results anyway.
         private const val RESULTS_FALLBACK_MS = 1_500L
         /** Wait for the silent local listener when federated allowed the query. */
         private const val LOCAL_CATCH_WAIT_MS = 400L
+        // Extra recording after search press (keep >= 150 so the tap's motion window completes).
         private const val TAIL_MS = 400L
-        private const val MAX_DOTS = 24
+        private const val MAX_DOTS = 24 // max tap dots drawn
         /** ~30 s at 200 Hz. */
         private const val MAX_IDLE_SAMPLES = 6_000
     }

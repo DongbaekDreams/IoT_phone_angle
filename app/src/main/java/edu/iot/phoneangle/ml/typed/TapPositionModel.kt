@@ -4,17 +4,33 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
 
+// BEGINNER NOTES
+//  - "Feature vector" = a FloatArray (list of decimals) of measurements describing one tap
+//    (motion strength, phone tilt, etc.). The model turns it into a predicted keyboard position.
+//  - "Ridge regression" = fitting a straight-line formula `prediction = sum(weight*feature) + bias`
+//    with a penalty (lambda) that keeps weights small. "Logistic" = same but squashed to 0..1.
+//  - `Pair<A, B>` = two values together; `a to b` makes one. `val (p, q) = pair` unpacks it.
+//  - `FloatArray` = array of decimals. `0 until n` = counting 0..n-1. `i in 18..20` = i is 18,19,20.
+//  - `data class` = record with auto-generated equals/copy. `companion object` = static helpers.
+//  - Almost nothing here is meant to be edited; the exceptions are the constants flagged "SAFE TO EDIT".
+
 /**
  * Predicts where on the keyboard a tap landed (normalized x, y) from its [TapStream] features.
  *
  * Two ridge regressions on standardized features. Weights ([wx], [bx], [wy], [by]) are the
  * shareable part for FedAvg; the scaler stays per-device (FedBN-style) because it absorbs
  * phone weight / sensor gain / grip differences.
+ *
+ * PLAIN ENGLISH: given how the phone jiggled when a finger tapped, guess which part of the
+ * keyboard (x = left..right, y = top..bottom, both 0..1) was touched.
  */
 class TapPositionModel(
+    /** Standardizer: rescales each feature to a comparable size before the weights are applied. */
     val scaler: TapScaler,
+    /** Weights/bias for predicting x (horizontal position). */
     val wx: FloatArray,
     var bx: Float,
+    /** Weights/bias for predicting y (vertical position). */
     val wy: FloatArray,
     var by: Float,
     /**
@@ -45,6 +61,7 @@ class TapPositionModel(
     data class Calib(val alpha: Float, val beta: Float, val sigma: Float)
 
     /** Most likely key for a predicted position under the calibration (uniform key prior). */
+    // `maxBy { ... }` picks the key with the highest score computed by the block.
     fun likelyKey(px: Float, py: Float): KeyboardLayout.Key = KeyboardLayout.keys.maxBy { k ->
         val sx2 = sigmaX * sigmaX + alphaX * alphaX * k.width * k.width / 12f
         val sy2 = sigmaY * sigmaY
@@ -71,6 +88,7 @@ class TapPositionModel(
         val alphaDy: Float = 1f,
         val betaDy: Float = 0f,
     ) {
+        // Reusable scratch array to avoid allocating memory on every call.
         private val diff = FloatArray(wdx.size)
 
         /** Not thread-safe (reuses a scratch buffer). */
@@ -80,7 +98,9 @@ class TapPositionModel(
         }
     }
 
+    /** A bell-curve summary (average + spread) used to score how typical a number is. */
     data class Gauss(val mean: Float, val std: Float) {
+        /** Log of the bell-curve height at [v]: higher = more typical. */
         fun logPdf(v: Float): Float {
             val s = std.coerceAtLeast(1e-3f)
             val z = (v - mean) / s
@@ -88,6 +108,7 @@ class TapPositionModel(
         }
     }
 
+    /** Number of weights (= number of input features this model expects). */
     val featureDim: Int get() = wx.size
 
     private val scratch = FloatArray(TapStream.FEATURE_DIM)
@@ -103,8 +124,10 @@ class TapPositionModel(
         return dot(wx, x) + bx to dot(wy, x) + by
     }
 
+    /** Standardized copy of a raw feature vector. */
     fun scaled(features: FloatArray): FloatArray = scaler.transform(features)
 
+    /** Whether a thumb classifier was trained. */
     val hasThumb: Boolean get() = wt.isNotEmpty()
 
     /** P(right thumb) for a tap, or NaN without a thumb classifier. */
@@ -122,6 +145,7 @@ class TapPositionModel(
         private val TILT_FEATURES = (0 until TapStream.FEATURE_DIM).filter { it !in 18..20 }.toIntArray()
         val EXPANDED_DIM = TapStream.FEATURE_DIM + 2 * TILT_FEATURES.size
 
+        /** Build the "expanded" input: original features plus feature*tilt products. */
         fun expand(scaled: FloatArray, raw: FloatArray, out: FloatArray = FloatArray(EXPANDED_DIM)): FloatArray {
             val gy = raw[19]
             val gz = raw[20]
@@ -134,9 +158,12 @@ class TapPositionModel(
 
         /** Taps this close to the keyboard centre are ambiguous thumb labels — not trained on. */
         const val THUMB_CENTER_BAND = 0.12f
+        /** Need at least this many labelled taps per thumb to train the thumb classifier. */
         const val MIN_THUMB_TAPS_PER_SIDE = 20
+        /** Grip tag that marks two-thumb typing sessions. */
         const val GRIP_TWO_THUMBS = "two_thumbs"
 
+        /** Squash any number into 0..1 (S-shaped curve). */
         fun sigmoid(z: Float): Float = 1f / (1f + exp(-z))
 
         /**
@@ -145,12 +172,14 @@ class TapPositionModel(
          */
         fun keyRightThumb(cx: Float): Float = sigmoid((cx - 0.5f) / 0.07f)
 
+        /** Dot product: multiply matching entries and add them up. */
         internal fun dot(w: FloatArray, f: FloatArray): Float {
             var s = 0f
             for (i in w.indices) s += w[i] * f[i]
             return s
         }
 
+        /** Candidate ridge strengths; training tries each and keeps the best. SAFE TO EDIT. */
         val LAMBDA_GRID = floatArrayOf(0.3f, 1f, 3f, 10f, 30f, 100f)
 
         /**
@@ -159,11 +188,14 @@ class TapPositionModel(
          */
         fun fit(taps: List<LabeledTap>): TapPositionModel {
             require(taps.size >= 10) { "Need at least 10 labeled taps (have ${taps.size})" }
+            // Standardize the features, then add the tilt-interaction columns.
             val scaler = TapScaler().also { it.fit(taps.map { t -> t.features }) }
             val xs = taps.map { scaler.transform(it.features) }
             val xe = taps.indices.map { expand(xs[it], taps[it].features) }
+            // Targets: the true touch x and y positions.
             val tx = FloatArray(taps.size) { taps[it].x }
             val ty = FloatArray(taps.size) { taps[it].y }
+            // Pick the lambda with the smallest cross-validation error, then fit x and y models.
             val lambda = LAMBDA_GRID.minBy { cvError(xe, tx, ty, it) }
             val (wx, bx) = ridge(xe, tx, lambda)
             val (wy, by) = ridge(xe, ty, lambda)
@@ -182,8 +214,10 @@ class TapPositionModel(
             )
         }
 
+        /** Number of cross-validation groups for calibration. */
         private const val CAL_FOLDS = 4
 
+        /** Assign each tap to a fold using its trial id, so one query never straddles two folds. */
         private fun foldsByTrial(trialIds: List<String>): IntArray =
             IntArray(trialIds.size) { abs(trialIds[it].hashCode() / 7) % CAL_FOLDS }
 
@@ -226,8 +260,10 @@ class TapPositionModel(
             return Calib(alpha, beta, sqrt(r / n.coerceAtLeast(1)).coerceAtLeast(MIN_SIGMA))
         }
 
+        /** Smallest allowed spread (prevents divide-by-almost-zero). */
         private const val MIN_SIGMA = 0.01f
 
+        /** Need at least this many consecutive-tap pairs to train the movement model. */
         const val MIN_MOVE_PAIRS = 20
         /** Consecutive taps further apart than this are not treated as one movement. */
         const val MAX_PAIR_GAP_NS = 1_500_000_000L
@@ -238,6 +274,7 @@ class TapPositionModel(
             val dx = ArrayList<Float>()
             val dy = ArrayList<Float>()
             val pairTrial = ArrayList<String>()
+            // Group taps by trial, order them in time, and pair each tap with the one before it.
             val byTrial = taps.indices.filter { taps[it].tNs > 0L }.groupBy { taps[it].trialId }
             for (idx in byTrial.values) {
                 val ordered = idx.sortedBy { taps[it].tNs }
@@ -273,11 +310,13 @@ class TapPositionModel(
         private fun fitThumb(taps: List<LabeledTap>, xs: List<FloatArray>): Pair<FloatArray, Float>? {
             val idx = taps.indices.filter { thumbLabel(taps[it]) != null }
             val right = idx.count { thumbLabel(taps[it]) == true }
+            // Not enough examples of either thumb: skip (return null = "no thumb model").
             if (right < MIN_THUMB_TAPS_PER_SIDE || idx.size - right < MIN_THUMB_TAPS_PER_SIDE) return null
             val d = xs[0].size
             val w = FloatArray(d)
             var b = 0f
             val grad = FloatArray(d)
+            // 300 gradient-descent passes; 0.5 = learning rate, 0.01 = regularization.
             repeat(300) {
                 grad.fill(0f)
                 var gb = 0f
@@ -292,6 +331,7 @@ class TapPositionModel(
             return w to b
         }
 
+        /** How different two taps look (straight-line distance between their feature vectors). */
         fun distance(a: FloatArray, b: FloatArray): Float {
             var s = 0f
             // Gravity / posture features are near-identical for any two taps — skip them.
@@ -303,10 +343,12 @@ class TapPositionModel(
             return sqrt(s)
         }
 
+        /** Summarize how far apart same-key tap pairs vs different-key tap pairs typically are. */
         private fun keyDistances(keys: List<String>, xs: List<FloatArray>): Pair<Gauss, Gauss> {
             val same = ArrayList<Float>()
             val diff = ArrayList<Float>()
             val n = xs.size
+            // Sample at most ~300 taps so this stays fast.
             val stride = maxOf(1, n / 300)
             for (i in 0 until n step stride) {
                 for (j in i + 1 until n step stride) {
@@ -314,6 +356,7 @@ class TapPositionModel(
                     if (keys[i] == keys[j]) same += d else diff += d
                 }
             }
+            // Local helper: mean/spread of a list, or [fallback] if too few values.
             fun g(v: List<Float>, fallback: Gauss): Gauss {
                 if (v.size < 5) return fallback
                 val m = v.average().toFloat()
@@ -325,6 +368,7 @@ class TapPositionModel(
             return g(same, Gauss(d.mean * 0.8f, d.std)) to d
         }
 
+        /** Cross-validation error for one lambda (lower = better). Used to choose lambda. */
         private fun cvError(xs: List<FloatArray>, tx: FloatArray, ty: FloatArray, lambda: Float): Float {
             val k = 4
             if (xs.size < k * 5) return abs(lambda - 10f) // too small to CV — prefer a moderate, fixed λ
@@ -404,10 +448,14 @@ class TapPositionModel(
 
 /** One tap with its ground-truth touch position from the training keyboard. */
 data class LabeledTap(
+    /** Motion features measured for this tap. */
     val features: FloatArray,
+    /** True touch position (0..1) on the training keyboard. */
     val x: Float,
     val y: Float,
+    /** Label of the key that was pressed. */
     val key: String,
+    /** Which recording (query) this tap came from. */
     val trialId: String,
     /** Trial grip tag (e.g. "two_thumbs"); only two-thumb taps train the thumb classifier. */
     val grip: String = "",
@@ -417,11 +465,13 @@ data class LabeledTap(
 
 /** Per-feature mean/std standardization (fit on train taps only). */
 class TapScaler {
+    // Per-feature average and spread. `private set` = only this class may change them.
     var mu: FloatArray = FloatArray(0)
         private set
     var sigma: FloatArray = FloatArray(0)
         private set
 
+    /** Learn the per-feature average and spread from training rows. */
     fun fit(rows: List<FloatArray>) {
         val d = rows[0].size
         val m = FloatArray(d)
@@ -434,14 +484,17 @@ class TapScaler {
         sigma = s
     }
 
+    /** Restore previously saved averages/spreads (when loading a model from disk). */
     fun load(mu: FloatArray, sigma: FloatArray) {
         this.mu = mu.copyOf()
         this.sigma = sigma.copyOf()
     }
 
+    /** Write (row - average) / spread into [out]. */
     fun transformInto(row: FloatArray, out: FloatArray) {
         for (i in row.indices) out[i] = (row[i] - mu[i]) / sigma[i]
     }
 
+    /** Return a new standardized copy of [row]. */
     fun transform(row: FloatArray): FloatArray = FloatArray(row.size).also { transformInto(row, it) }
 }
