@@ -408,6 +408,12 @@ Three federated rounds were sufficient to achieve perfect accuracy on the hold-o
 \ex{Table~\ref{tab:typed} reports query-level scores. Local query spotting reaches 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate on ordinary searches; the federated model on this phone reaches 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags. Table~\ref{tab:typedcm} is the corresponding google\,/\,yahoo\,/\,other confusion: 71.6\% of \texttt{google} queries are caught locally versus 73.9\% federated. The dominant error remains ordinary searches predicted as a blocked word.}
 \yours
 
+On phone A, which had the largest training dataset, local word-spotting reached scores of 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate (Table~\ref{tab:typed}). Following federation, the federated model on this phone reached scores of 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags. Table~\ref{tab:typedcm} shows the confusion matrix for the local and federated models, with the dominant error remaining ordinary searches predicted as a blocked word. 
+
+Indeed, \texttt{Google} and \texttt{Yahoo} were rarely confused with each other. Among actual \texttt{Google} and \texttt{Yahoo} examples, only 3/171 (1.8\%) were incorrectly flagged as the \texttt{other} category, increasing to only 5/171 (2.9\%) post-federation. Errors were much more likely to involve the \texttt{other} category. In this manner, the primary errors category for \texttt{Google} / \texttt{Yahoo} combined was \texttt{other} accounting for 44/171 (25.7\%) classifications locally, dropping to 39/171 (22.8\%) post-federation. Conversely, when \texttt{other} was the true class, 28/123 (22.8\%) and 26/123 (21.1\%) were labelled as \texttt{Google} or \texttt{Yahoo} respectively.
+
+It is likely that this discrepancy is a function of the heterogeneity of the training data for the \texttt{other} category, for which word length, and taps may have varied substantially. This would also explain the increased accuracy of the federated model relative to the local model; with more diverse data, due to the different phone sensors and typing styles of the users, the \texttt{Google} and \texttt{Yahoo} motion data may have been less constrained to a single pattern, and thus the model may have been better able to generalize.
+
 \begin{table}[htbp]
 \centering
 \caption{Typed-word query spotting from the Extra credit report (Local = on-device CV; Federated = averaged model scored on this phone).}
