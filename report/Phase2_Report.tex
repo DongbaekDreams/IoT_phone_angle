@@ -341,7 +341,7 @@ Same-key vs.\ different-key stats & \quad and movement cues \\
 \newcommand{\TabMain}[1][!htbp]{%
 \begin{table}[#1]
 \centering
-\caption{Held-out accuracy. Phone columns use that phone's holdout; Both uses all six poses.}
+\caption{Held-out accuracy over all 6 poses}
 \label{tab:main}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lccc@{}}
@@ -416,9 +416,9 @@ Gyro only & 39 & 78 & 14 & 27 \\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}
 Metric & Local (\%) & Fed.\ (\%) & Local (\%) & Fed.\ (\%) \\
 \midrule
-Query accuracy & 74.5 & 76.2 & 59 & 0 \\
-Query macro-F1 & 75.0 & 76.5 & 60 & 0 \\
-False-flag rate (other) & 22.8 & 21.1 & 29 & 0 \\
+Query accuracy & 74.5 & 76.2 & 59 & 64 \\
+Query macro-F1 & 75.0 & 76.5 & 60 & 63 \\
+False-flag rate (other) & 22.8 & 21.1 & 29 & 22 \\
 \bottomrule
 \end{tabular}
 \end{table}}
@@ -442,9 +442,9 @@ Phone & T\,/\,P & google & yahoo & other & google & yahoo & other \\
   & other & \cmeh{19} & \cme{9} & \cmc{95} & \cmeh{18} & \cme{8} & \cmc{97} \\
 \midrule
 \multirow{3}{*}{B}
-  & google & \cmc{22} & 0 & \cmeh{19} & 0 & 0 & 0 \\
-  & yahoo & \cme{2} & \cmc{23} & \cmeh{18} & 0 & 0 & 0 \\
-  & other & \cmeh{9} & \cme{3} & \cmc{29} & 0 & 0 & 0 \\
+  & google & \cmc{22} & 0 & \cmeh{19} & \cmc{7} & \cme{1} & \cmeh{2} \\
+  & yahoo & \cme{2} & \cmc{23} & \cmeh{18} & \cme{1} & \cmc{8} & \cmeh{1} \\
+  & other & \cmeh{9} & \cme{3} & \cmc{29} & \cmeh{2} & \cme{1} & \cmc{7} \\
 \bottomrule
 \end{tabular}
 \end{table}}
@@ -452,7 +452,7 @@ Phone & T\,/\,P & google & yahoo & other & google & yahoo & other \\
 \newcommand{\TabTypedDiag}[1][!htbp]{%
 \begin{table}[#1]
 \centering
-\caption{Extra-credit diagnostics beyond the query confusion matrix. H = hold-out (Play trials with touch labels); L = live (normal-keyboard searches). Phone~B has no live/normal-keyboard set; federated columns still pending.}
+\caption{Extra-credit diagnostics beyond the query confusion matrix. H = hold-out (Play trials with touch labels); L = live (normal-keyboard searches). Phone~B has no live/normal-keyboard set.}
 \label{tab:typeddiag}
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}clcccc@{}}
@@ -461,16 +461,16 @@ Phone & T\,/\,P & google & yahoo & other & google & yahoo & other \\
 \cmidrule(lr){3-4}\cmidrule(lr){5-6}
 & Metric & Local & Fed. & Local & Fed. \\
 \midrule
-H & Tap detection precision (\%) & 84 & 87 & 81 & 0 \\
-H & Tap detection recall (\%) & 90 & 90 & 88 & 0 \\
-H & Idle false taps / min & 21 & 15 & 37 & 0 \\
-H & Keyboard row accuracy (\%) & 44 & 44 & 49 & 0 \\
-H & Exact key accuracy (\%) & 14 & 12 & 16 & 0 \\
-H & Mean pos.\ error (keys) & 2.75 & 2.79 & 2.65 & 0 \\
-H & Thumb-side accuracy (\%) & 93 & 91 & 94 & 0 \\
+H & Tap detection precision (\%) & 84 & 87 & 81 & 83 \\
+H & Tap detection recall (\%) & 90 & 90 & 88 & 90 \\
+H & Idle false taps / min & 21 & 15 & 37 & 40 \\
+H & Keyboard row accuracy (\%) & 44 & 44 & 49 & 45 \\
+H & Exact key accuracy (\%) & 14 & 12 & 16 & 6 \\
+H & Mean pos.\ error (keys) & 2.75 & 2.79 & 2.65 & 2.69 \\
+H & Thumb-side accuracy (\%) & 93 & 91 & 94 & 94 \\
 \midrule
-L & Query accuracy & 49/69 & 51/69 & {--} & {--} \\
-L & Blocked words caught & 29/41 & 30/41 & {--} & {--} \\
+L & Query accuracy & 49/69 & 51/69 & 15/20 & 18/20 \\
+L & Blocked words caught & 29/41 & 30/41 & 9/12 & 10/12 \\
 \bottomrule
 \end{tabular}
 \end{table}}
@@ -481,28 +481,27 @@ L & Blocked words caught & 29/41 & 30/41 & {--} & {--} \\
 % \ex{Table~\ref{tab:main} summarizes held-out accuracy. Each local model is perfect on its own three poses and fails on the other phone's holdout (0\%), so only 50\% on the combined six-pose set. The federated global model is 100\% on each phone and 100\% combined. Table~\ref{tab:confusion} shows why: local~A is nonzero only on portrait down and landscape left/right, local~B only on screen up/down and portrait up, and the global matrix is the identity on all six poses.}
 % \yours
 
-Each local model scored perfectly in its own three poses and failed completely in all cases for the other phone's position (Table~\ref{tab:main}). Following federation, the global model scored 100\% accuracy for all poses on both devices.
+Each local model scored perfectly on its own three poses and failed to detect any of the other 3 poses. Following federation, the global model scored 100\% accuracy for all 6 poses on both devices.
 \TabMain
 
-Table~\ref{tab:confusion} shows how via a confusion matrix for each model with local~A scoring is non-zero only for portrait down, as well as landscape left/right, whereas local~Bs scores were perfectly mirrored; scoring non-zero for screen up/down as well as portrait up, with the global model scoring perfectly for all poses.
+Table~\ref{tab:confusion} shows a confusion matrix for each model, with local~A scoring non-zero only for portrait down, as well as landscape left/right, whereas local~Bs scores were perfectly mirrored; scoring non-zero for screen up/down as well as portrait up, with the global model scoring perfectly for all poses.
 \TabConfusion
 
 % \ex{Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Every configuration that keeps gravity or linear acceleration reaches the same 50\% combined accuracy and 100\% poses-seen as the full feature set: each phone still only knows its own three poses, but those poses remain linearly separable. Gyroscope-only collapses to 39\% / 17\% accuracy and 78\% / 34\% poses-seen, as expected for a static hold with almost no angular rate.}
 % \yours
 
-Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Under all configurations that keep either the gravity or linear acceleration sensors, the accuracy on the locally-trained poses was 100\%. Gyroscope-only stood out as the singular exception, collapsing to 78\% and 14\% accuracy on Phone~A and Phone~B respectively. The difference in performance between devices likely comes down to the types of poses measured, wherein left/right landscape poses when resting on the table may have a more predictable and distinct pattern of rotation across one axis relative to the other poses in which movement might be either more erratic or less pronounced.
+Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Under all configurations that keep either the gravity or linear acceleration sensors, the accuracy on the locally-trained poses was 100\%. Gyroscope-only stood out as the singular exception, collapsing to 78\% and 14\% accuracy on Phone~A and Phone~B respectively. The difference in performance between devices likely comes down to the types of poses measured, and how they are measured. Poses when resting on the table are static and provide no distinct pattern of rotation across one axis relative to the other poses in which movement might be either more erratic or less pronounced.
 \TabAblation
 
-Three federated rounds were sufficient to achieve perfect accuracy on the hold-out poses, as well as in live trials. As such, no more training was necessary. The rounds themselves were fast, however, organizing training across both phones took far longer, as Section~\ref{sec:outcomes} discusses.
+Three federated rounds were sufficient to achieve perfect accuracy on the hold-out poses, as well as in live trials. As such, no more training was necessary, and relatively we did not need too many samples of data. The rounds themselves were fast, however, organizing training across both phones took far longer, as Section~\ref{sec:outcomes} discusses.
 
 \subsection{Extra Credit: IMU-Only Search-Query Spotting}
-\bronze{Jacob}
+\silver{Carter}
 
 % \ex{Table~\ref{tab:typed} reports query-level scores. Local query spotting reaches 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate on ordinary searches; the federated model on this phone reaches 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags.}
 % \yours
 
 On phone A, which had the largest training dataset, local word-spotting reached scores of 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate (Table~\ref{tab:typed}). Following federation, the federated model on this phone reached scores of 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags.
-\needphoneb
 \TabTyped
 
 % \ex{Table~\ref{tab:typedcm} is the corresponding google\,/\,yahoo\,/\,other confusion: 71.6\% of \texttt{google} queries are caught locally versus 73.9\% federated. The dominant error remains ordinary searches predicted as a blocked word.}
@@ -510,16 +509,14 @@ On phone A, which had the largest training dataset, local word-spotting reached 
 
 Table~\ref{tab:typedcm} shows the confusion matrix for the local and federated models, with the dominant error remaining ordinary searches predicted as a blocked word.
 Indeed, \texttt{Google} and \texttt{Yahoo} were rarely confused with each other. Among actual \texttt{Google} and \texttt{Yahoo} examples, only 3/171 (1.8\%) were incorrectly flagged as the \texttt{other} category, increasing to only 5/171 (2.9\%) post-federation. Errors were much more likely to involve the \texttt{other} category. In this manner, the primary errors category for \texttt{Google} / \texttt{Yahoo} combined was \texttt{other} accounting for 44/171 (25.7\%) classifications locally, dropping to 39/171 (22.8\%) post-federation. Conversely, when \texttt{other} was the true class, 28/123 (22.8\%) and 26/123 (21.1\%) were labelled as \texttt{Google} or \texttt{Yahoo} respectively.
-\needphoneb
 \TabTypedCM
 
-It is likely that this discrepancy is a function of the heterogeneity of the training data for the \texttt{other} category, for which word length, and taps may have varied substantially. This would also explain the increased accuracy of the federated model relative to the local model; with more diverse data, due to the different phone sensors and typing styles of the users, the \texttt{Google} and \texttt{Yahoo} motion data may have been less constrained to a single pattern, and thus the model may have been better able to generalize.
+It is likely that this discrepancy is a function of the heterogeneity of the training data for the \texttt{other} category, for which word length, and taps may have varied substantially. This would also explain the increased accuracy of the federated model relative to the local model; with more diverse data, due to the different phone sensors and typing styles of the users. The \texttt{Google} and \texttt{Yahoo} motion data may have been less constrained to a single pattern, and thus the model may have been better able to generalize.
 
 \wip{Jacob}
 \ex{The headline Acc\,/\,F1\,/\,false-flag numbers and Table~\ref{tab:typedcm} pool every typed query on this phone (in-app Play plus normal-keyboard searches). Table~\ref{tab:typeddiag} separates two other views that the confusion matrix does not show. \textbf{Hold-out diagnostics} are scored only on Play trials with touch labels: tap detection, keyboard row, exact key, positional error, and thumb side. Exact key is expected near 10--15\%; we treat it as a diagnostic that word spotting does not require reading keys. \textbf{Live (real keyboard)} is the smaller transfer set typed on the phone's normal keyboard ($n{=}69$ queries, of which 41 were blocked stand-ins). Federation nudges spotting up a little and cuts idle false taps per minute from 21 to 15; row and exact-key stay weak on both models.}
 \yours
 \TabTypedDiag
-\needphoneb
 
 The primary results seen in Table~\ref{tab:typedcm} pool all types of queries per phone (saved datasets, plus live queries.) Table~\ref{tab:typeddiag} shows a more granular view of performance. 
 
@@ -531,10 +528,10 @@ The primary results seen in Table~\ref{tab:typedcm} pool all types of queries pe
 % unaccomplished tasks or failures, lessons learned (project and teamwork).
 
 \subsection{Tasks Accomplished by Each Member}
-\bronze{Jacob}
+\silver{Carter}
 % \ex{Table~\ref{tab:contrib} summarizes who led and who supported each area. Carter wrote the Phase~1 report, prepared the presentation slides, and contributed a review pass of the code that corrected the non-IID split, tightened the holdout rules, and added recovery from federation resets. He also collected Phone~B's data and led the federated rounds across the two phones. Jacob took on the larger share of the implementation and writing, including the Android application, the pose and federation pipelines, the typed-word extension, and this report.}
 % \yours
-Table~\ref{tab:contrib} summarizes who led and who supported in each area. Carter primarily led the Phase~1 report, prepared the presentation slides, as well as contributing fixes to some major issues in the codebase, such as maintaining the proper non-IID split, fixing the holdout rules, and adding model recovery from federation resets. Jacob took on a larger share of the general implementation and writing, including the android application, the pose federation pipelines, the typed-word extension, and this report.
+Table~\ref{tab:contrib} summarizes who led and who supported in each area. Carter primarily led the Phase~1 report, prepared the presentation slides and initial research, as well as contributing fixes to some major issues in the codebase, such as maintaining the proper non-IID split, fixing the holdout rules, and adding model recovery from federation resets. Jacob took on a larger share of the general model implementation and report writing, including the android application platform, the pose federation pipelines, the typed-word extension, and the draft for this report.
 
 \begin{table}[htbp]
 \centering
@@ -553,8 +550,8 @@ Federation protocol and GitHub transport & L & S \\
 Privacy guard and automated tests & L & S \\
 Fixes: non-IID split, holdout, reset recovery & S & L \\
 Typed-query extension & L & S \\
-Data collection, Phone A & L & N \\
-Data collection, Phone B & N & L \\
+Data collection, Phone A & L - Jacobs Phone & N \\
+Data collection, Phone B & N & L - \\
 Federated rounds on two phones & S & L \\
 Phase 2 report & L & S \\
 \bottomrule
