@@ -68,6 +68,18 @@
 }
 \renewcommand{\thetable}{\arabic{table}} % so table codes T1, T2, ... match the captions
 
+% IEEEtran \subsubsection is a run-in heading that ends with ":". A following
+% \par (from \silver/\gold) leaves only that short line, so TeX fully justifies
+% it ("Federated          Learning:"). Force a left display heading instead.
+\makeatletter
+\AtBeginDocument{%
+  \def\subsubsection{\@startsection{subsubsection}{3}{\z@}%
+    {1.2ex plus 0.3ex minus 0.2ex}%
+    {0.6ex plus 0.1ex}%
+    {\normalfont\normalsize\bfseries\raggedright}}%
+}
+\makeatother
+
 % Float placement: let floats sit on text pages instead of piling up on float-only pages.
 \renewcommand{\topfraction}{0.85}
 \renewcommand{\bottomfraction}{0.6}
@@ -280,13 +292,12 @@ Our assigned task, is to classify six static phone poses: screen up, screen down
 
 A teen's privacy is important, but so too is their safety. One of the most important responsibilities of parenthood is to protect one's children from harm. To this end, parents consider monitoring their children's online activities; however, for many families, this level of invasion of privacy may be too much. This project explores one solution to such a problem, through building software that can instead flag specific search terms as they are typed without ever needing to read the keys. The core idea behind this approach relies on the idea that every tap moves the phone slightly. Earlier work has shown that these movements can be analyzed to identify which locations or keys on the keyboard were pressed~\cite{cai2011touchlogger,owusu2012accessory,xu2012taplogger,miluzzo2012tapprints}. In prior research, this sort of reverse engineering was typically framed as an attack, however, we instead repurpose it as a minimally intrusive alternative to keystroke logging. When safety and privacy are in tension, our goal is to find a solution that maximizes the former, while minimizing the cost to the latter.
 
-This problem comes with a substantial increase in complexity---and with it difficulty---relative to the pose classification task. A single tap may only last ~20 ms and the degree to which the phone moves is slight. We therefore set out to answer four core questions:
-\begin{itemize}
+This problem comes with a substantial increase in complexity---and with it difficulty---relative to the pose classification task. A single tap may only last ~20 ms and the degree to which the phone moves is slight. We therefore set out to answer three core questions:
+\begin{enumerate}
     \item Can a word be deduced from tap motion alone?
     \item If so, with what accuracy, and how often does it misidentify other words?
-    \item Does a model trained on one persons phone work on another persons phone?
-    \item Does using a federated model improve accuracy?
-\end{itemize}
+    \item Does a model trained on one person's phone transfer to another person's phone, and does federation improve accuracy?
+\end{enumerate}
 
 
 \subsection{System Overview and Contributions}
@@ -304,11 +315,15 @@ We met our project requirements by building a native Android application that ru
 % Rubric (40 pts): proposed algorithms/methods, adopted models, system
 % architecture/components, design justifications, and analysis.
 
-\subsection{System Architecture}
+\subsection{Six-Pose Classification}
+\label{sec:method-pose}
+\silver{Carter}
+
+\subsubsection{System Architecture}
 \silver{Carter}
 The app is built from multiple parts: a sensor collector, a trial recorder, an on-device trial storage, a preprocessor, local trainer, model storage, and a federation layer. The mobile app has five tabs with guided steps to follow the order of the workflow: Home (a checklist of next steps), Collect, Model, Sync, and Results. We finished the entire local pipeline on one phone before adding any federation. This allowed federation to be built around the local trainer which we knew already worked.
 
-\subsection{Data Collection and Non-IID Split}
+\subsubsection{Data Collection and Non-IID Split}
 \silver{Carter}
 Each pose has its own set of training examples, which are two-second recordings of the phone held in that one pose. In the screen down and portrait down poses, the screen cannot be tapped once the phone is in position, so a short countdown runs before recording begins. Before recording, the app also compares the live sensor readings to the direction expected for that pose and warns the user if the pose they are training does not match the phones actual current pose. Table~\ref{tab:split} shows how the poses are divided between the two phones. On each phone, every fourth trial of each pose recorded is set aside for testing and not used to train the model.
 
@@ -328,7 +343,7 @@ Each pose has its own set of training examples, which are two-second recordings 
 \end{tabular}
 \end{table}
 
-\subsection{Feature Extraction and Local Model}
+\subsubsection{Feature Extraction and Local Model}
 \silver{Carter}
 Fig.~\ref{fig:pose} shows the model that ran on each phone. Although both phones request sensor data at the same Android sampling rate, the actual rates differ between devices. We therefore down sample every two-second trial to exactly 64 samples, so that trials from either phone have the same shape before any features are computed. Since each pose is held still, a trial can be summarized by the mean and standard deviation of each sensor axis. This produces a vector of 22 features:
 
@@ -346,7 +361,7 @@ p_c(\mathbf{x}) = \frac{\exp(\mathbf{w}_c^{\top}\mathbf{x} + b_c)}{\sum_{k=1}^{6
 
 The model is trained with stochastic gradient descent to minimize the cross-entropy loss, with a small L2 penalty. A local baseline model is trained from scratch for 80 passes over the data. We chose this simple model for three reasons. First, each pose is defined by which axis of the phone points up, so the six classes can be separated almost perfectly by linear boundaries. Second, the model has only $6\times22+6=138$ parameters, so it trains in under a second on a phone. Third, and most importantly, two linear models can be averaged reliably, which is the operation that FedAvg performs for an efficient federated model.
 
-\subsection{Federated Learning}
+\subsubsection{Federated Learning}
 \silver{Carter}
 Fig.~\ref{fig:round} shows the steps in each federated round. A phone downloads the latest global model, continues training it on its own data, and then uploads the updated model along with the number of training samples it used, $n_u$. Once both phones have uploaded their updates, the two models are averaged, with each weighted by its sample count:
 
@@ -374,6 +389,18 @@ Training within a round starts from the global model and runs for only 40 passes
 
 Fig.~\ref{fig:github} shows how the phones exchange model weights. Each phone writes its update to a private GitHub repository through the GitHub Contents API, using an access token that works only for that repository. The averaging step can run on either phone or on a laptop. The repository waits for both local updates, writes the new global model, and moves on to the next round. Before anything is uploaded, a component called PrivacyGuard checks the contents against a list of permitted fields (weights, trial counts, and round number) and rejects anything that looks like raw sensor data. For phones on the same network, a local (LAN) server offers the same functions. Sharing weights is of course not guaranteed to be perfectly private~\cite{zhu2019deep}. However, for a 138-parameter model trained on still poses, the weights reveal little more than the average orientation of each pose.
 
+\subsubsection{Technical Contribution: Sensor Ablation}
+\silver{Carter}
+To find out which sensors actually contribute to identifying a pose, the Experiments screen in the app retrains the local model with six different sensor combinations: all sensors, gravity only, gravity and rotation, accelerometer only, accelerometer and gyroscope, and gyroscope only. The values from excluded sensors are set to zero instead of being removed. This keeps the feature vector at 22 values, so any two models can still be averaged. Each combination is trained only on local data and tested on the same held-out trials. The main finding from this ablation study was that gyroscopic features provided very little help to identifying a pose. This was Jacob's hypothesis as well, due to the fact that we trained our models to detect static pose positions, and not the rotation between poses.
+
+\subsubsection{Experimental Protocol}
+\silver{Carter}
+Our experiments used two physical phones, Phone~A (Jacob) and Phone~B (Carter), with the poses divided as shown in Table~\ref{tab:split}, so that the data is non-IID. The main pose results use all sensors and three federated rounds, with weights exchanged through GitHub. Held-out accuracy and confusion matrices come from the app's Model summary, the Sync screen after downloading the global model, the Local and Federated scores on the Ablations screen for each phone's held-out trials, and the exported matrices.
+
+\subsection{Extra Credit: IMU-Only Search-Query Spotting}
+\label{sec:method-typed}
+\silver{Carter}
+
 \begin{figure*}[t]
   \centering
   \resizebox{0.92\textwidth}{!}{\input{figures/fig_typed_pipeline.tex}}
@@ -381,22 +408,17 @@ Fig.~\ref{fig:github} shows how the phones exchange model weights. Each phone wr
   \label{fig:typed}
 \end{figure*}
 
-\subsection{Technical Contribution: Sensor Ablation}
+\subsubsection{First Attempt}
 \silver{Carter}
-To find out which sensors actually contribute to identifying a pose, the Experiments screen in the app retrains the local model with six different sensor combinations: all sensors, gravity only, gravity and rotation, accelerometer only, accelerometer and gyroscope, and gyroscope only. The values from excluded sensors are set to zero instead of being removed. This keeps the feature vector at 22 values, so any two models can still be averaged. Each combination is trained only on local data and tested on the same held-out trials. The main finding from this ablation study was that gyroscopic features provided very little help to identifying a pose. This was Jacob's hypothesis as well, due to the fact that we trained our models to detect static pose positions, and not the rotation between poses.
+Our first design treated each typed word as a single time series and classified it using MiniRocket features~\cite{dempster2021minirocket}. This approach did not work well for two reasons. First, we did not have enough data to capture the shape of each word. Second, it was too slow to run continuously, lagging by more than a second. We therefore replaced it with a method that scores individual taps and then combines them into words.
 
-\subsection{Experimental Protocol}
+\subsubsection{Data Collection and Labels}
 \silver{Carter}
-Our experiments used two physical phones, Phone~A (Jacob) and Phone~B (Carter), with the poses divided as shown in Table~\ref{tab:split}, so that the data is non-IID. The main pose results use all sensors and three federated rounds, with weights exchanged through GitHub. Held-out accuracy and confusion matrices come from the app's Model summary, the Sync screen after downloading the global model, the Local and Federated scores on the Ablations screen for each phone's held-out trials, and the exported matrices. For typed words, the Local score is measured by cross-validation on the phone's own queries. The Federated score is measured by testing the fixed, averaged model on that same phone, and does not cross-validate on the other phone's data. Our primary measure is whether the correct query is detected, not whether each individual key is identified. In the app, the Play mode collects labeled data, while the Listen mode is used only for live detection.
+In this project, \texttt{google} and \texttt{yahoo} act as stand-in words for what would be the blocked search terms. A training keyboard inside the app asks the user to type \texttt{google}, \texttt{yahoo}, or an ordinary random search word, and records where and when each key is touched. This touch information is used only to label the training data and is never given to the model as input. We found that people tapped harder on the training keyboard than on the phone's normal keyboard. In that case, the strongest tap occurring 35 to 150\,ms before each text change is labeled, and these taps count three times as much during retraining. The sensors are also sampled at 200\,Hz on a background thread so that the keyboard never lags. The signals are then resampled to a common 5\,ms spacing, so that phones with different sampling rates produce comparable features. Local scores are measured by cross-validation on the phone's own queries; Federated scores test the fixed averaged model on that same phone. The primary metric is whether the correct query is detected, not whether each individual key is identified. In the app, Play mode collects labeled data, while Listen mode is used only for live detection.
 
-
-\subsection{Extra Credit: IMU-Only Search-Query Spotting}
+\subsubsection{Tap Detection and Features}
 \silver{Carter}
-\textbf{First attempt.} Our first design treated each typed word as a single time series and classified it using MiniRocket features~\cite{dempster2021minirocket}. This approach did not work well for two reasons. First, we did not have enough data to capture the shape of each word. Second, it was too slow to run continuously, lagging by more than a second. We therefore replaced it with a method that scores individual taps and then combines them into words.
-
-\textbf{Collection and labels.} In this project, \texttt{google} and \texttt{yahoo} act as stand-in words for what would be the blocked search terms. A training keyboard inside the app asks the user to type \texttt{google}, \texttt{yahoo}, or an ordinary random search word, and records where and when each key is touched. This touch information is used only to label the training data and is never given to the model as input. We found that people tapped harder on the training keyboard than on the phone's normal keyboard. In that case, the strongest tap occurring 35 to 150\,ms before each text change is labeled, and these taps count three times as much during retraining. The sensors are also sampled at 200\,Hz on a background thread so that the keyboard never lags. The signals are then resampled to a common 5\,ms spacing, so that phones with different sampling rates produce comparable features.
-
-\textbf{From motion to taps.} Fig.~\ref{fig:typed} shows the complete process. First, a trained detector finds the moment each tap begins. Each tap is then described by the 22 numbers shown in Fig.~\ref{fig:tapfeat}: rotation and acceleration are tracked over short time windows after the tap begins, as well as the peak gyroscope reading, the motion just before the tap, the direction of gravity, and the strength of the tap. Two ridge regression~\cite{hoerl1970ridge} models use these numbers to estimate the $(x, y)$ position of the tap on the keyboard. We also implemented a logistic model that estimates which thumb made the tap, and a model of how the phone moves between one tap and the next.
+Fig.~\ref{fig:typed} shows the complete process. First, a trained detector finds the moment each tap begins. Each tap is then described by the 22 numbers shown in Fig.~\ref{fig:tapfeat}: rotation and acceleration are tracked over short time windows after the tap begins, as well as the peak gyroscope reading, the motion just before the tap, the direction of gravity, and the strength of the tap. Two ridge regression~\cite{hoerl1970ridge} models use these numbers to estimate the $(x, y)$ position of the tap on the keyboard. We also implemented a logistic model that estimates which thumb made the tap, and a model of how the phone moves between one tap and the next.
 
 \begin{figure}[!t]
   \centering
@@ -405,7 +427,9 @@ Our experiments used two physical phones, Phone~A (Jacob) and Phone~B (Carter), 
   \label{fig:tapfeat}
 \end{figure}
 
-\textbf{From taps to a word.} Individual keys are extremely difficult to identify reliably, so the system does not try to read them one at a time. Instead, for each candidate word $w$, it scores how well each tap $i$ matches each key $k$. This score, called the emission score, is based on a Gaussian distribution around the calibrated center of the key:
+\subsubsection{Word Spotting}
+\silver{Carter}
+Individual keys are extremely difficult to identify reliably, so the system does not try to read them one at a time. Instead, for each candidate word $w$, it scores how well each tap $i$ matches each key $k$. This score, called the emission score, is based on a Gaussian distribution around the calibrated center of the key:
 
 \begin{equation}
 e_{i,k} = \log \mathcal{N}\!\big(\hat{\mathbf{p}}_i;\ \alpha\,\mathbf{c}_k + \bm{\beta},\ \sigma^2 I\big),
@@ -437,7 +461,9 @@ A search is considered finished when the user pauses for three times their typic
 
 \TabConfusion
 
-\textbf{Federating the typed model.} Table~\ref{tab:shared} shows which parts of the typed model are shared and which parts stay on each phone. The shared weights learn what a tap looks like in general, no matter who is typing. Some features only scale locally, for many reasons. There are differences in how each person holds their phone, and differences between the phone sensors themselves, which we handled by scaling those adjustments locally. This model combines FedAvg for the shared weights with local normalization, as in FedBN~\cite{li2021fedbn}. During averaging, each phone is weighted by its number of training taps.
+\subsubsection{Federating the Typed Model}
+\silver{Carter}
+Table~\ref{tab:shared} shows which parts of the typed model are shared and which parts stay on each phone. The shared weights learn what a tap looks like in general, no matter who is typing. Some features only scale locally, for many reasons. There are differences in how each person holds their phone, and differences between the phone sensors themselves, which we handled by scaling those adjustments locally. This model combines FedAvg for the shared weights with local normalization, as in FedBN~\cite{li2021fedbn}. During averaging, each phone is weighted by its number of training taps.
 
 \begin{table}[!htbp]
 \centering
