@@ -476,7 +476,7 @@ L & Blocked words caught & 29/41 & 30/41 & {--} & {--} \\
 \end{table}}
 
 \subsection{Assigned Project: Six-Pose Classification}
-\bronze{Jacob}
+\silver{Carter}
 
 % \ex{Table~\ref{tab:main} summarizes held-out accuracy. Each local model is perfect on its own three poses and fails on the other phone's holdout (0\%), so only 50\% on the combined six-pose set. The federated global model is 100\% on each phone and 100\% combined. Table~\ref{tab:confusion} shows why: local~A is nonzero only on portrait down and landscape left/right, local~B only on screen up/down and portrait up, and the global matrix is the identity on all six poses.}
 % \yours
@@ -484,7 +484,7 @@ L & Blocked words caught & 29/41 & 30/41 & {--} & {--} \\
 Each local model scored perfectly in its own three poses and failed completely in all cases for the other phone's position (Table~\ref{tab:main}). Following federation, the global model scored 100\% accuracy for all poses on both devices.
 \TabMain
 
-Table~\ref{tab:confusion} shows how via a confusion matrix for each model with local~A scoring is non-zero only for portrait down, as well as landscape left/right, whereas local~Bs scores were perfectly mirrored scoring non-zero for screen up/down as well as portrait up, with the global model scoring perfectly for all poses.
+Table~\ref{tab:confusion} shows how via a confusion matrix for each model with local~A scoring is non-zero only for portrait down, as well as landscape left/right, whereas local~Bs scores were perfectly mirrored; scoring non-zero for screen up/down as well as portrait up, with the global model scoring perfectly for all poses.
 \TabConfusion
 
 % \ex{Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Every configuration that keeps gravity or linear acceleration reaches the same 50\% combined accuracy and 100\% poses-seen as the full feature set: each phone still only knows its own three poses, but those poses remain linearly separable. Gyroscope-only collapses to 39\% / 17\% accuracy and 78\% / 34\% poses-seen, as expected for a static hold with almost no angular rate.}
