@@ -2,7 +2,7 @@
 // ProjectSettings.kt  --  saved "who am I and where do I sync" settings for THIS phone.
 //
 // BEGINNER OVERVIEW
-//   Like AppSettings.kt, this wraps Android SharedPreferences (a tiny private key -> value
+//   This wraps Android SharedPreferences (a tiny private key -> value
 //   file on the phone). It stores:
 //     * nationality (Canada / Peru)           -> which of the two countries owns this phone
 //     * clientRole  (Class / Personal)         -> which of two device slots this phone is

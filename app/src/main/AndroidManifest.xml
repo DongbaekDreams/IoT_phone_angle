@@ -29,12 +29,6 @@
             android:parentActivityName=".MainShellActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
-            android:parentActivityName=".DevToolsActivity" />
-        <activity
             android:name=".ExperimentsActivity"
             android:exported="false"
             android:screenOrientation="portrait"
@@ -61,10 +55,6 @@
             android:screenOrientation="portrait"
             android:parentActivityName=".MainShellActivity"
             android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="false"
-            android:parentActivityName=".DevToolsActivity" />
     </application>
 
 </manifest>

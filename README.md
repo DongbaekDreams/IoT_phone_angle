@@ -128,7 +128,7 @@ Raw trials are never uploaded.
 
 ```
 edu.iot.phoneangle/
-  MainShellActivity, DevToolsActivity, ExperimentsActivity, MainActivity (HUD)
+  MainShellActivity, DevToolsActivity, ExperimentsActivity
   ExtraCreditActivity, TypedPlayActivity, TypedWordActivity, TypedListenActivity, IdentityBinding
   ui/            Home / Collect / Model / Federate(Sync) / Compare(Results), ChecklistState
   data/          PhonePose, Trial, SyntheticPoseData

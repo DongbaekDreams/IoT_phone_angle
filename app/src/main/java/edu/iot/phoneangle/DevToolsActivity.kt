@@ -12,13 +12,13 @@ import edu.iot.phoneangle.store.LocalDatasetStore
 import java.util.concurrent.Executors
 
 /**
- * Rarely needed things: connection settings, HUD, experiments, and destructive resets.
+ * Rarely needed things: connection settings, experiments, and destructive resets.
  * Routine work lives on Home / Collect / Model / Sync / Results. Typed-word work is under Extra credit.
  *
  * WHAT THIS SCREEN DOES (for beginners)
  * - Text boxes for client id, server URL and GitHub repo/branch/token (saved via [ProjectSettings]).
  * - "Save" and "Test connection" buttons.
- * - Buttons that open other screens (HUD, Experiments, HUD settings).
+ * - Button that opens Experiments.
  * - Buttons that DELETE data (trials, models) after a confirmation dialog.
  * Layout file: res/layout/activity_dev_tools.xml. Label text: res/values/strings.xml.
  */
@@ -58,11 +58,9 @@ class DevToolsActivity : AppCompatActivity() {
         // BUTTON: Test connection -> pings the server (see testConnection below).
         binding.testButton.setOnClickListener { testConnection() }
 
-        // NAVIGATION BUTTONS. `Foo::class.java` = "the Foo screen". open() launches it.
+        // NAVIGATION. `Foo::class.java` = "the Foo screen". open() launches it.
         // SAFE EDIT POINT: change the target class to send the button to a different screen.
-        binding.openHudButton.setOnClickListener { open(MainActivity::class.java) }
         binding.openExperimentsButton.setOnClickListener { open(ExperimentsActivity::class.java) }
-        binding.openHudSettingsButton.setOnClickListener { open(SettingsActivity::class.java) }
 
         // DESTRUCTIVE BUTTONS: ask "are you sure?" first; only if yes, run the code in the braces.
         // Message text: R.string.dev_clear_*_confirm in strings.xml.
