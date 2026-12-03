@@ -58,6 +58,14 @@
 \newcommand{\bronze}[1]{\statusbox{tierbronze}{BRONZE: done --- needs author once-over}{#1}}
 \newcommand{\silver}[1]{\statusbox{tiersilver}{SILVER: author once-over done --- needs other author}{#1}}
 \newcommand{\gold}[1]{\statusbox{tiergold}{GOLD: done and checked by both}{#1}}
+\definecolor{tierpurple}{RGB}{112,48,160}
+% Insert anywhere: purple reminder (always shown; not gated by \statusfalse).
+\newcommand{\needphoneb}{%
+  \par\noindent
+  {\setlength{\fboxsep}{4pt}%
+   \colorbox{tierpurple}{\textcolor{white}{\bfseries\sffamily\scriptsize NEED PHONE B DATA IN TABLE. AND CORRESPONDING PARA.}}}%
+  \par\medskip
+}
 \renewcommand{\thetable}{\arabic{table}} % so table codes T1, T2, ... match the captions
 
 % figure styles (colors follow the presentation)
@@ -328,17 +336,10 @@ Same-key vs.\ different-key stats & \quad and movement cues \\
 % Rubric (30 pts): experiment/demo settings, results, observations, inferences.
 % Numbers below are read from the app screens that expose them today:
 % Model / Sync / Ablations for poses; Extra credit for typed words.
-
-\subsection{Assigned Project: Six-Pose Classification}
-\bronze{Jacob}
-
-% \ex{Table~\ref{tab:main} summarizes held-out accuracy. Each local model is perfect on its own three poses and fails on the other phone's holdout (0\%), so only 50\% on the combined six-pose set. The federated global model is 100\% on each phone and 100\% combined. Table~\ref{tab:confusion} shows why: local~A is nonzero only on portrait down and landscape left/right, local~B only on screen up/down and portrait up, and the global matrix is the identity on all six poses.}
-% \yours
-
-Each local model scored perfectly in its own three poses and failed completely in all cases for the other phone's position (Table~\ref{tab:main}). Following federation, the global model scored 100\% accuracy for all poses on both devices. Table~\ref{tab:confusion} shows how via a confusion matrix for each model with local~A scoring is non-zero only for portrait down, as well as landscape left/right, whereas local~Bs scores were perfectly mirrored scoring non-zero for screen up/down as well as portrait up, with the global model scoring perfectly for all poses.
-
-
-\begin{table}[htbp]
+%
+% Table bodies live here; place with \TabName or \TabName[!htbp] / \TabName[t] in the prose.
+\newcommand{\TabMain}[1][!htbp]{%
+\begin{table}[#1]
 \centering
 \caption{Held-out accuracy. Phone columns use that phone's holdout; Both uses all six poses.}
 \label{tab:main}
@@ -352,9 +353,12 @@ Local B & 0 & 100 & 50 \\
 Federated & 100 & 100 & 100 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table}}
 
-\begin{table*}[t]
+%%%%%%%%%%%%
+
+\newcommand{\TabConfusion}[1][t]{%
+\begin{table*}[#1]
 \centering
 \caption{Confusion matrices (rows = true, columns = predicted), combining both phones' held-out trials. Green = correct; red = error. SU/SD = screen up/down, PU/PD = portrait up/down, LL/LR = landscape left/right.}
 \label{tab:confusion}
@@ -372,14 +376,12 @@ LL & 0&0&0&0&\cmc{1}&0 & 0&0&0&0&0&0 & 0&0&0&0&\cmc{1}&0 \\
 LR & 0&0&0&0&0&\cmc{1} & 0&0&0&0&0&0 & 0&0&0&0&0&\cmc{1} \\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table*}}
 
-% \ex{Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Every configuration that keeps gravity or linear acceleration reaches the same 50\% combined accuracy and 100\% poses-seen as the full feature set: each phone still only knows its own three poses, but those poses remain linearly separable. Gyroscope-only collapses to 39\% / 17\% accuracy and 78\% / 34\% poses-seen, as expected for a static hold with almost no angular rate.}
-% \yours
+%%%%%%%%%%%%
 
-Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Under all configurations that keep either the gravity or linear acceleration sensors, the accuracy on the locally-trained poses was 100\%. Gyroscope-only stood out as the singular exception, collapsing to 78\% and \textcolor{red}{17\%} accuracy on Phone~A and Phone~B respectively. The difference in performance between devices likely comes down to the types of poses measured, wherein left/right landscape poses when resting on the table may have a more predictable and distinct pattern of rotation across one axis relative to the other poses in which movement might be either more erratic or less pronounced.
-
-\begin{table}[htbp]
+\newcommand{\TabAblation}[1][!htbp]{%
+\begin{table}[#1]
 \centering
 \caption{Local sensor ablation. Accuracy is on the combined six-pose holdout; poses-seen is the fraction of that phone's trained poses recovered under each sensor mask.}
 \label{tab:ablation}
@@ -398,57 +400,129 @@ Accel + gyro & 50 & 100 & 50 & 100 \\
 Gyro only & 39 & 78 & \textcolor{red}{17} & \textcolor{red}{34} \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table}}
+
+%%%%%%%%%%%%
+
+\newcommand{\TabTyped}[1][!htbp]{%
+\begin{table}[#1]
+\centering
+\caption{Typed-word query spotting from the Extra credit report (Local = on-device CV; Federated = averaged model scored on this phone). Phone~B values are placeholders.}
+\label{tab:typed}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Phone A} & \multicolumn{2}{c}{Phone B} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Metric & Local (\%) & Fed.\ (\%) & Local (\%) & Fed.\ (\%) \\
+\midrule
+Query accuracy & 74.5 & 76.2 & 0 & 0 \\
+Query macro-F1 & 75.0 & 76.5 & 0 & 0 \\
+False-flag rate (other) & 22.8 & 21.1 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+%%%%%%%%%%%%
+
+\newcommand{\TabTypedCM}[1][!htbp]{%
+\begin{table}[#1]
+\centering
+\caption{Typed-word confusion, local versus federated by phone (rows = true, columns = predicted). Phone~B counts are placeholders. Green = correct; red = error (deeper = more counts).}
+\label{tab:typedcm}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}c l|ccc|ccc@{}}
+\toprule
+& & \multicolumn{3}{c|}{Local} & \multicolumn{3}{c}{Federated} \\
+Phone & T\,/\,P & google & yahoo & other & google & yahoo & other \\
+\midrule
+\multirow{3}{*}{A}
+  & google & \cmc{63} & \cme{1} & \cmeh{24} & \cmc{65} & \cme{4} & \cmeh{19} \\
+  & yahoo & \cme{2} & \cmc{61} & \cmeh{20} & \cme{1} & \cmc{62} & \cmeh{20} \\
+  & other & \cmeh{19} & \cme{9} & \cmc{95} & \cmeh{18} & \cme{8} & \cmc{97} \\
+\midrule
+\multirow{3}{*}{B}
+  & google & 0 & 0 & 0 & 0 & 0 & 0 \\
+  & yahoo & 0 & 0 & 0 & 0 & 0 & 0 \\
+  & other & 0 & 0 & 0 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+\newcommand{\TabTypedDiag}[1][!htbp]{%
+\begin{table}[#1]
+\centering
+\caption{Extra-credit diagnostics beyond the query confusion matrix. H = hold-out (Play trials with touch labels); L = live (normal-keyboard searches). Phone~B values are placeholders.}
+\label{tab:typeddiag}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}clcccc@{}}
+\toprule
+& & \multicolumn{2}{c}{Phone A} & \multicolumn{2}{c}{Phone B} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+& Metric & Local & Fed. & Local & Fed. \\
+\midrule
+H & Tap detection precision (\%) & 84 & 87 & 0 & 0 \\
+H & Tap detection recall (\%) & 90 & 90 & 0 & 0 \\
+H & Idle false taps / min & 21 & 15 & 0 & 0 \\
+H & Keyboard row accuracy (\%) & 44 & 44 & 0 & 0 \\
+H & Exact key accuracy (\%) & 14 & 12 & 0 & 0 \\
+H & Mean pos.\ error (keys) & 2.75 & 2.79 & 0 & 0 \\
+H & Thumb-side accuracy (\%) & 93 & 91 & 0 & 0 \\
+\midrule
+L & Query accuracy & 49/69 & 51/69 & 0/0 & 0/0 \\
+L & Blocked words caught & 29/41 & 30/41 & 0/0 & 0/0 \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+\subsection{Assigned Project: Six-Pose Classification}
+\bronze{Jacob}
+
+% \ex{Table~\ref{tab:main} summarizes held-out accuracy. Each local model is perfect on its own three poses and fails on the other phone's holdout (0\%), so only 50\% on the combined six-pose set. The federated global model is 100\% on each phone and 100\% combined. Table~\ref{tab:confusion} shows why: local~A is nonzero only on portrait down and landscape left/right, local~B only on screen up/down and portrait up, and the global matrix is the identity on all six poses.}
+% \yours
+
+Each local model scored perfectly in its own three poses and failed completely in all cases for the other phone's position (Table~\ref{tab:main}). Following federation, the global model scored 100\% accuracy for all poses on both devices.
+\TabMain
+
+Table~\ref{tab:confusion} shows how via a confusion matrix for each model with local~A scoring is non-zero only for portrait down, as well as landscape left/right, whereas local~Bs scores were perfectly mirrored scoring non-zero for screen up/down as well as portrait up, with the global model scoring perfectly for all poses.
+\TabConfusion
+
+% \ex{Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Every configuration that keeps gravity or linear acceleration reaches the same 50\% combined accuracy and 100\% poses-seen as the full feature set: each phone still only knows its own three poses, but those poses remain linearly separable. Gyroscope-only collapses to 39\% / 17\% accuracy and 78\% / 34\% poses-seen, as expected for a static hold with almost no angular rate.}
+% \yours
+
+Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Under all configurations that keep either the gravity or linear acceleration sensors, the accuracy on the locally-trained poses was 100\%. Gyroscope-only stood out as the singular exception, collapsing to 78\% and \textcolor{red}{17\%} accuracy on Phone~A and Phone~B respectively. The difference in performance between devices likely comes down to the types of poses measured, wherein left/right landscape poses when resting on the table may have a more predictable and distinct pattern of rotation across one axis relative to the other poses in which movement might be either more erratic or less pronounced.
+\TabAblation
 
 Three federated rounds were sufficient to achieve perfect accuracy on the hold-out poses, as well as in live trials. As such, no more training was necessary. The rounds themselves were fast, however, organizing training across both phones took far longer, as Section~\ref{sec:outcomes} discusses.
 
 \subsection{Extra Credit: IMU-Only Search-Query Spotting}
-\wip{Jacob}
+\bronze{Jacob}
 
-\ex{Table~\ref{tab:typed} reports query-level scores. Local query spotting reaches 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate on ordinary searches; the federated model on this phone reaches 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags. Table~\ref{tab:typedcm} is the corresponding google\,/\,yahoo\,/\,other confusion: 71.6\% of \texttt{google} queries are caught locally versus 73.9\% federated. The dominant error remains ordinary searches predicted as a blocked word.}
-\yours
+% \ex{Table~\ref{tab:typed} reports query-level scores. Local query spotting reaches 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate on ordinary searches; the federated model on this phone reaches 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags.}
+% \yours
 
-On phone A, which had the largest training dataset, local word-spotting reached scores of 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate (Table~\ref{tab:typed}). Following federation, the federated model on this phone reached scores of 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags. Table~\ref{tab:typedcm} shows the confusion matrix for the local and federated models, with the dominant error remaining ordinary searches predicted as a blocked word. 
+On phone A, which had the largest training dataset, local word-spotting reached scores of 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate (Table~\ref{tab:typed}). Following federation, the federated model on this phone reached scores of 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags.
+\needphoneb
+\TabTyped
 
+% \ex{Table~\ref{tab:typedcm} is the corresponding google\,/\,yahoo\,/\,other confusion: 71.6\% of \texttt{google} queries are caught locally versus 73.9\% federated. The dominant error remains ordinary searches predicted as a blocked word.}
+% \yours
+
+Table~\ref{tab:typedcm} shows the confusion matrix for the local and federated models, with the dominant error remaining ordinary searches predicted as a blocked word.
 Indeed, \texttt{Google} and \texttt{Yahoo} were rarely confused with each other. Among actual \texttt{Google} and \texttt{Yahoo} examples, only 3/171 (1.8\%) were incorrectly flagged as the \texttt{other} category, increasing to only 5/171 (2.9\%) post-federation. Errors were much more likely to involve the \texttt{other} category. In this manner, the primary errors category for \texttt{Google} / \texttt{Yahoo} combined was \texttt{other} accounting for 44/171 (25.7\%) classifications locally, dropping to 39/171 (22.8\%) post-federation. Conversely, when \texttt{other} was the true class, 28/123 (22.8\%) and 26/123 (21.1\%) were labelled as \texttt{Google} or \texttt{Yahoo} respectively.
+\needphoneb
+\TabTypedCM
 
 It is likely that this discrepancy is a function of the heterogeneity of the training data for the \texttt{other} category, for which word length, and taps may have varied substantially. This would also explain the increased accuracy of the federated model relative to the local model; with more diverse data, due to the different phone sensors and typing styles of the users, the \texttt{Google} and \texttt{Yahoo} motion data may have been less constrained to a single pattern, and thus the model may have been better able to generalize.
 
-\begin{table}[htbp]
-\centering
-\caption{Typed-word query spotting from the Extra credit report (Local = on-device CV; Federated = averaged model scored on this phone).}
-\label{tab:typed}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lcc@{}}
-\toprule
-Metric & Local (\%) & Federated (\%) \\
-\midrule
-Query accuracy & 74.5 & 76.2 \\
-Query macro-F1 & 75.0 & 76.5 \\
-False-flag rate (other) & 22.8 & 21.1 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[htbp]
-\centering
-\caption{Typed-word confusion, local versus federated (rows = true, columns = predicted). Green = correct; red = error (deeper = more counts).}
-\label{tab:typedcm}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}l|ccc|ccc@{}}
-\toprule
-& \multicolumn{3}{c|}{Local} & \multicolumn{3}{c}{Federated} \\
-T\,/\,P & google & yahoo & other & google & yahoo & other \\
-\midrule
-google & \cmc{63} & \cme{1} & \cmeh{24} & \cmc{65} & \cme{4} & \cmeh{19} \\
-yahoo & \cme{2} & \cmc{61} & \cmeh{20} & \cme{1} & \cmc{62} & \cmeh{20} \\
-other & \cmeh{19} & \cme{9} & \cmc{95} & \cmeh{18} & \cme{8} & \cmc{97} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\ex{The Extra credit report also lists tap detection, keyboard row, exact-key (diagnostic), optional thumb-side, evidence weights, and cue ablations when those rows are populated after Train. We do not treat those diagnostic rows as primary results here. Cross-person transfer is not claimed from the current Extra credit screen alone.}
+\wip{Jacob}
+\ex{The headline Acc\,/\,F1\,/\,false-flag numbers and Table~\ref{tab:typedcm} pool every typed query on this phone (in-app Play plus normal-keyboard searches). Table~\ref{tab:typeddiag} separates two other views that the confusion matrix does not show. \textbf{Hold-out diagnostics} are scored only on Play trials with touch labels: tap detection, keyboard row, exact key, positional error, and thumb side. Exact key is expected near 10--15\%; we treat it as a diagnostic that word spotting does not require reading keys. \textbf{Live (real keyboard)} is the smaller transfer set typed on the phone's normal keyboard ($n{=}69$ queries, of which 41 were blocked stand-ins). Federation nudges spotting up a little and cuts idle false taps per minute from 21 to 15; row and exact-key stay weak on both models.}
 \yours
+\TabTypedDiag
+\needphoneb
+
+The primary results seen in Table~\ref{tab:typedcm} pool all types of queries per phone (saved datasets, plus live queries.) Table~\ref{tab:typeddiag} shows a more granular view of performance. 
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Learning Outcomes}
