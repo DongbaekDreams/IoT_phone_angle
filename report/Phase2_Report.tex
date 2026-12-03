@@ -397,7 +397,7 @@ Gravity only & 50 & 100 & 50 & 100 \\
 Gravity + rotation & 50 & 100 & 50 & 100 \\
 Accel only & 50 & 100 & 50 & 100 \\
 Accel + gyro & 50 & 100 & 50 & 100 \\
-Gyro only & 39 & 78 & \textcolor{red}{17} & \textcolor{red}{34} \\
+Gyro only & 39 & 78 & 14 & 27 \\
 \bottomrule
 \end{tabular}
 \end{table}}
@@ -490,7 +490,7 @@ Table~\ref{tab:confusion} shows how via a confusion matrix for each model with l
 % \ex{Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Every configuration that keeps gravity or linear acceleration reaches the same 50\% combined accuracy and 100\% poses-seen as the full feature set: each phone still only knows its own three poses, but those poses remain linearly separable. Gyroscope-only collapses to 39\% / 17\% accuracy and 78\% / 34\% poses-seen, as expected for a static hold with almost no angular rate.}
 % \yours
 
-Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Under all configurations that keep either the gravity or linear acceleration sensors, the accuracy on the locally-trained poses was 100\%. Gyroscope-only stood out as the singular exception, collapsing to 78\% and \textcolor{red}{17\%} accuracy on Phone~A and Phone~B respectively. The difference in performance between devices likely comes down to the types of poses measured, wherein left/right landscape poses when resting on the table may have a more predictable and distinct pattern of rotation across one axis relative to the other poses in which movement might be either more erratic or less pronounced.
+Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Under all configurations that keep either the gravity or linear acceleration sensors, the accuracy on the locally-trained poses was 100\%. Gyroscope-only stood out as the singular exception, collapsing to 78\% and 14\% accuracy on Phone~A and Phone~B respectively. The difference in performance between devices likely comes down to the types of poses measured, wherein left/right landscape poses when resting on the table may have a more predictable and distinct pattern of rotation across one axis relative to the other poses in which movement might be either more erratic or less pronounced.
 \TabAblation
 
 Three federated rounds were sufficient to achieve perfect accuracy on the hold-out poses, as well as in live trials. As such, no more training was necessary. The rounds themselves were fast, however, organizing training across both phones took far longer, as Section~\ref{sec:outcomes} discusses.
