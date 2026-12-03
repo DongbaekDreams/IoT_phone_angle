@@ -277,10 +277,6 @@ Our assigned task, is to classify six static phone poses: screen up, screen down
 
 \subsection{Extra Credit: Detecting Typed Words from Motion}
 \gold{jacob}
-% \ex{A teen's privacy is important, but so is their safety. Parental-control tools usually resolve this tension by reading everything a child types or visits, which protects safety at the full cost of privacy. We asked whether a phone could instead flag only a short list of blocked website names as they are typed into a search bar, without ever reading the keys, the text, or the keyboard events.}
-% \ex{The idea rests on a well-known observation: every tap moves the phone slightly, and prior work has shown that these motions can reveal which keys were pressed~\cite{cai2011touchlogger,owusu2012accessory,xu2012taplogger,miluzzo2012tapprints}. That work treats the effect as an attack. We instead turn it toward a narrow, on-device purpose: rather than reconstructing text, the phone only scores a handful of fixed words, and nothing it records leaves the device.}
-% \ex{The problem is harder than the pose task in several ways. A tap lasts only 20 to 60\,ms, and the phone barely moves. Every person holds and taps differently.  We therefore set out to answer four questions: (1) can five or six taps identify a specific word from motion alone; (2) how often does an everyday search get flagged by mistake; (3) does a model trained on one person work on another; and (4) in a federated setting, what should the phones share, and what should stay on each phone?}
-% \yours
 
 A teen's privacy is important, but so too is their safety. One of the most important responsibilities of parenthood is to protect one's children from harm. To this end, parents consider monitoring their children's online activities; however, for many families, this level of invasion of privacy may be too much. This project explores one solution to such a problem, through building software that can instead flag specific search terms as they are typed without ever needing to read the keys. The core idea behind this approach relies on the idea that every tap moves the phone slightly. Earlier work has shown that these movements can be analyzed to identify which locations or keys on the keyboard were pressed~\cite{cai2011touchlogger,owusu2012accessory,xu2012taplogger,miluzzo2012tapprints}. In prior research, this sort of reverse engineering was typically framed as an attack, however, we instead repurpose it as a minimally intrusive alternative to keystroke logging. When safety and privacy are in tension, our goal is to find a solution that maximizes the former, while minimizing the cost to the latter.
 
@@ -294,15 +290,7 @@ This problem comes with a substantial increase in complexity---and with it diffi
 
 
 \subsection{System Overview and Contributions}
-\silver{Carter}
-% \ex{We built a native Android application in Kotlin that runs the full pipeline on each phone. Our contributions are:}
-% \ex{\begin{itemize}
-% \item an on-device pose pipeline, from labeled two-second trials to a softmax classifier and live inference;
-% \item federated training through a private GitHub repository, in which a privacy guard allows only weights and counts to leave the phone;
-% \item a sensor ablation, our required technical contribution, which identifies which sensors carry the pose signal;
-% \item an IMU-only search-query spotter that flags blocked words from tap motion, with a federated tap model whose weights are shared while each phone keeps its own scaling.
-% \end{itemize}}
-% \yours
+\gold{Jacob}
 
 We met our project requirements by building a native Android application that runs on-device pose classification. Our unique contributions are:
 \begin{itemize}
@@ -487,18 +475,12 @@ Same-key vs.\ different-key stats & \quad and movement cues \\
 %
 
 \subsection{Assigned Project: Six-Pose Classification}
-\bronze{Jacob}
+\silver{Jacob}
 
-% \ex{Table~\ref{tab:main} summarizes held-out accuracy. Each local model is perfect on its own three poses and fails on the other phone's holdout (0\%), so only 50\% on the combined six-pose set. The federated global model is 100\% on each phone and 100\% combined. Table~\ref{tab:confusion} shows why: local~A is nonzero only on portrait down and landscape left/right, local~B only on screen up/down and portrait up, and the global matrix is the identity on all six poses.}
-% \yours
-
-Each local model scored perfectly in its own three poses and failed completely in all cases for the other phone's position (Table~\ref{tab:main}). Following federation, the global model scored 100\% accuracy for all poses on both devices.
+As expected, each local model scored perfectly in its own three poses and failed completely in all cases for the other phone's position (Table~\ref{tab:main}). Following federation, the global model scored 100\% accuracy for all poses on both devices.
 \TabMain
 
-Table~\ref{tab:confusion} shows how via a confusion matrix for each model with local~A scoring is non-zero only for portrait down, as well as landscape left/right, whereas local~Bs scores were perfectly mirrored scoring non-zero for screen up/down as well as portrait up, with the global model scoring perfectly for all poses.
-
-% \ex{Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Every configuration that keeps gravity or linear acceleration reaches the same 50\% combined accuracy and 100\% poses-seen as the full feature set: each phone still only knows its own three poses, but those poses remain linearly separable. Gyroscope-only collapses to 39\% / 17\% accuracy and 78\% / 34\% poses-seen, as expected for a static hold with almost no angular rate.}
-% \yours
+Table~\ref{tab:confusion} shows via a confusion matrix that for each model with local~A scoring is non-zero only for portrait down, as well as landscape left/right, whereas local~Bs scores were perfectly mirrored scoring non-zero for screen up/down as well as portrait up, with the global model scoring perfectly for all poses.
 
 Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Under all configurations that keep either the gravity or linear acceleration sensors, the accuracy on the locally-trained poses was 100\%. Gyroscope-only stood out as the singular exception, collapsing to 78\% and 14\% accuracy on Phone~A and Phone~B respectively. The difference in performance between devices likely comes down to the types of poses measured, wherein left/right landscape poses when resting on the table may have a more predictable and distinct pattern of rotation across one axis relative to the other poses in which movement might be either more erratic or less pronounced.
 \TabAblation
