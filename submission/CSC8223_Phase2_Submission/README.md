@@ -6,7 +6,7 @@
 
 | Path | What it is |
 |------|------------|
-| `Phase2_Report.pdf` | Phase 2 project report |
+| `CartwrightJ_TierneyC_ProjectReport_IoT.pdf` | Phase 2 project report |
 | `README.md` | This file: package overview and GitHub sync-repository setup |
 | `Sources/` | All project code, the prebuilt Android client, and its own `README.md` with required software versions and step-by-step build/run instructions for the client app, server, and evaluation code |
 | `Sources/PhoneAngle-debug.apk` | Prebuilt Android client (debug build, installs on Android 8.0+) |
