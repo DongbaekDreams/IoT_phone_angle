@@ -1,0 +1,34 @@
+% Fig: one round of federated learning (slide 3)
+\begin{tikzpicture}
+  \node[phonebox] (c)  at (0,0)      {Collect\\trials};
+  \node[decision] (f)  at (2.0,0)    {First\\time?};
+  \node[phonebox] (u)  at (4.1,0)    {Local\\update};
+  \node[gitbox]   (up) at (6.2,0)    {Upload\\weights};
+  \node[phonebox] (b)  at (2.0,-1.45) {Local\\baseline};
+  \node[decision] (bo) at (6.2,-1.55) {Both\\phones?};
+  \node[gitbox]   (fa) at (6.2,-3.1) {FedAvg};
+  \node[phonebox] (pg) at (4.1,-3.1) {Pull global\\\& test};
+  \node[decision] (ar) at (2.0,-3.1) {Another\\round?};
+  \node[resultbox](d)  at (0,-3.1)   {Done};
+
+  \draw[flow] (c) -- (f);
+  \draw[flow] (f) -- node[lbl, above] {no} (u);
+  \draw[flow] (f) -- node[lbl, right] {yes} (b);
+  \draw[flow] (b) -| (u);
+  \draw[flow] (u) -- (up);
+  \draw[flow] (up) -- (bo);
+  \draw[flow] (bo.east) -- ++(0.35,0) |- node[lbl, pos=0.25, right] {no: wait} ($(up.east)+(0,-0.12)$);
+  \draw[flow] (bo) -- node[lbl, right] {yes} (fa);
+  \draw[flow] (fa) -- (pg);
+  \draw[flow] (pg) -- (ar);
+  \draw[flow] (ar) -- node[lbl, above] {no} (d);
+  \draw[flow] (ar.north) -- ++(0,0.45) -| node[lbl, pos=0.25, above] {yes} ($(u.south)+(0.25,0)$);
+
+  % legend
+  \node[phonebox, minimum height=3mm, minimum width=4mm, inner sep=1pt] (l1) at (0,-4.15) {};
+  \node[lbl, right=0.5mm of l1] (t1) {on phone};
+  \node[gitbox, minimum height=3mm, minimum width=4mm, inner sep=1pt, right=3mm of t1] (l2) {};
+  \node[lbl, right=0.5mm of l2] (t2) {via GitHub};
+  \node[resultbox, minimum height=3mm, minimum width=4mm, inner sep=1pt, right=3mm of t2] (l3) {};
+  \node[lbl, right=0.5mm of l3] {end};
+\end{tikzpicture}

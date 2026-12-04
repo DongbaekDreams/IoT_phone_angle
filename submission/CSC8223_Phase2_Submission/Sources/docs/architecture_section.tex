@@ -1,0 +1,174 @@
+% Compile: pdflatex docs/architecture_section.tex
+% (from repo root, or run pdflatex inside docs/)
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue}
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!8},
+  columns=fullflexible
+}
+
+\title{Phone Angle Federated Learning:\\
+Model, Transport, and Training Loop}
+\author{Carter Tierney \and Jacob Cartwright}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This section documents the Path~A pose pipeline as implemented: on-device feature extraction,
+a six-class softmax (multiclass logistic regression), non-IID data split by nationality,
+GitHub- or LAN-mediated weight exchange, and FedAvg aggregation. Raw IMU trials never leave
+the phone; uploads are allowlisted JSON containing weights and training metadata only.
+\end{abstract}
+
+%==============================================================================
+\section{Model structure}
+\label{sec:model}
+
+\subsection{Sensors and trials}
+Each labeled trial is an approximately two-second static hold. The phone records gravity,
+accelerometer, gyroscope, and rotation-vector samples into a private on-device store.
+Those sample arrays are used only locally for training and evaluation.
+
+\subsection{Feature vector}
+A preprocessor downsamples the trial window and builds a fixed-length feature vector
+$\mathbf{x} \in \mathbb{R}^{22}$:
+\begin{itemize}[nosep]
+  \item gravity: mean $(x,y,z)$ and std $(x,y,z)$ (normalized by $g$) --- 6 dims;
+  \item accelerometer: mean and std --- 6 dims;
+  \item gyroscope: mean and std --- 6 dims;
+  \item rotation vector: mean $(x,y,z,w)$ --- 4 dims.
+\end{itemize}
+Sensor ablations zero unused channels but keep dimension~22 so federated averages stay
+shape-compatible.
+
+\subsection{Classifier}
+The pose head is multiclass logistic regression with softmax. Let $C=6$ classes and
+$d=22$ features. Parameters are a weight matrix $\mathbf{W} \in \mathbb{R}^{C \times d}$
+and bias $\mathbf{b} \in \mathbb{R}^{C}$. Logits and class probabilities are
+\begin{align}
+  \mathbf{z} &= \mathbf{W}\mathbf{x} + \mathbf{b}, \\
+  p_c &= \frac{e^{z_c}}{\sum_{k=1}^{C} e^{z_k}}, \qquad c=1,\ldots,C.
+\end{align}
+The prediction is $\arg\max_c p_c$. Classes correspond to the six brief poses
+(flat face-up / face-down, upright / upside-down, on right side / on left side).
+
+\subsection{What is serialized}
+Only the fitted parameters and metadata leave the device:
+$\mathbf{W}$, $\mathbf{b}$, \texttt{featureDim}, class list, \texttt{clientId},
+\texttt{round}, \texttt{sampleCount}, per-pose trial counts, and \texttt{sensorConfig}.
+A privacy guard rejects any payload whose keys look like raw trials or sensor arrays.
+
+%==============================================================================
+\section{GitHub-style federation link}
+\label{sec:github}
+
+Phones need not share a LAN. Each device authenticates to a private GitHub repository with
+a fine-grained token (Contents: read/write) and uses the Contents API to read/write small
+JSON files. An equivalent LAN server implements the same logical operations.
+
+\subsection{Repository layout}
+\begin{lstlisting}
+federation/latest.json
+federation/rounds/NNNN/updates/<clientId>.json
+federation/rounds/NNNN/global.json
+results/baselines/<clientId>-local.json
+results/bindings/<clientId>.json
+\end{lstlisting}
+\begin{itemize}[nosep]
+  \item \texttt{latest.json} stores the current global round index $N$.
+  \item Each client writes only its own update file under \texttt{updates/} for the
+        pending round $N{+}1$.
+  \item After aggregation, \texttt{global.json} holds the FedAvg model for that round.
+  \item Baselines are optional local-only models shared for comparison; bindings lock
+        phone identity slots.
+\end{itemize}
+Raw trial files are gitignored and never uploaded.
+
+\subsection{Concurrency}
+When two phones finish a round together, both may attempt to write \texttt{global.json}
+and \texttt{latest.json}. The implementation retries SHA conflicts and, if the peer
+already published a global, treats that as success and pulls it.
+
+%==============================================================================
+\section{Training and federation loop}
+\label{sec:loop}
+
+\subsection{Non-IID data split}
+Training poses are split by nationality (not Class/Personal slot):
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Slot family & Primary ($\star$) poses \\
+\midrule
+Peru (class or personal) & flat up, flat down, upright \\
+Canada (class or personal) & upside-down, on right side, on left side \\
+\bottomrule
+\end{tabular}
+\end{center}
+A Canada$+$Peru pair covers all six poses. Each phone trains only on its $\star$ set;
+the other three poses are not collected on that device (max~0). The local-only baseline
+therefore fails on the missing half; the federated global recovers them after both
+phones contribute.
+
+\subsection{Local splits}
+Within each pose label, a stable holdout marks every fourth trial (by recording order)
+as test. Train uses $\star$ trials not in the holdout. Evaluation on a phone can only
+score poses for which that phone has held-out trials.
+
+\subsection{Local training}
+Gradient descent on the softmax cross-entropy:
+\begin{itemize}[nosep]
+  \item \textbf{Local baseline} (from scratch): 80 epochs, learning rate $0.15$;
+        stored as \texttt{local\_baseline}.
+  \item \textbf{Round update} (warm-start from global if present): 40 epochs,
+        learning rate $0.1$; stored as \texttt{round\_local} for round $N$.
+\end{itemize}
+Fewer local epochs per federated round limit client drift on non-IID data.
+
+\subsection{One federated round}
+\begin{enumerate}[nosep]
+  \item Pull newest global (if any) and warm-start.
+  \item Train \texttt{round\_local} on this phone's $\star$ data.
+  \item Upload UPDATE JSON (weights $+$ counts) to
+        \texttt{federation/rounds/NNNN/updates/<clientId>.json}.
+  \item When at least two updates are present, FedAvg aggregates:
+        \[
+          \mathbf{W}^{\mathrm{global}}
+          = \sum_{k} \frac{n_k}{\sum_j n_j}\,\mathbf{W}^{(k)}
+        \]
+        (and likewise for $\mathbf{b}$), with $n_k$ the client's \texttt{sampleCount}.
+  \item Write \texttt{global.json}, advance \texttt{latest.json}, and pull the global
+        onto each phone for live inference.
+\end{enumerate}
+In practice, one or two rounds after both phones have contributed is enough for the
+demo; further rounds on a fixed dataset yield diminishing returns.
+
+\subsection{Live vs. offline metrics}
+Live prediction on the Model tab can exercise all six poses and shows the federated
+advantage directly (local: own half; global: all six). Offline holdout metrics on a
+single phone understate recovery of the other half when that phone has no eval trials
+for those poses.
+
+%==============================================================================
+\section*{Summary}
+The system is a FedAvg-compatible linear softmax over 22-D IMU summary features,
+linked asynchronously through GitHub (or LAN) with privacy-checked weight payloads,
+and trained under a nationality-based non-IID pose split so federation is necessary
+for full six-class competence.
+
+\end{document}

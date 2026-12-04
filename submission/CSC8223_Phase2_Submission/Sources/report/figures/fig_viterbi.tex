@@ -1,0 +1,38 @@
+% Fig: from taps to an emission grid, then Viterbi (slides 16 and 17)
+\begin{tikzpicture}[cell/.style={draw=gray!50, minimum size=4.2mm, inner sep=0pt}]
+  % column letters: G O L E (letters in "google") | H Y (other keys)
+  \foreach \k [count=\c] in {G,O,L,E,H,Y} {
+    \node[font=\tiny\bfseries] at (\c*0.42, 0.42) {\k};
+  }
+  \foreach \r in {1,...,6} {
+    \node[font=\tiny, anchor=east] at (0.18, -\r*0.42+0.42) {tap \r};
+    \foreach \c in {1,...,6} {
+      \node[cell] at (\c*0.42, -\r*0.42+0.42) {};
+    }
+  }
+  % best path for google = G O O G L E
+  \foreach \r/\c in {1/1, 2/2, 3/2, 4/1, 5/3, 6/4} {
+    \node[cell, fill=phone!45, draw=res, line width=0.8pt] (p\r) at (\c*0.42, -\r*0.42+0.42) {};
+  }
+  \draw[res, line width=0.6pt] (p1.center) -- (p2.center) -- (p3.center) -- (p4.center) -- (p5.center) -- (p6.center);
+  \draw[decorate, decoration={brace, amplitude=2pt}] (0.25,0.62) -- (1.85,0.62)
+    node[midway, above=1pt, font=\tiny] {letters in ``google''};
+  \draw[decorate, decoration={brace, amplitude=2pt}] (2.05,0.62) -- (2.75,0.62)
+    node[midway, above=1pt, font=\tiny] {other};
+  \node[font=\tiny\ttfamily] at (1.47,-2.6) {emit[tap][key]};
+
+  % right column
+  \node[modelbox, text width=27mm] (cw) at (5.1,0.55)
+    {Candidate word\\\texttt{google} = G\,O\,O\,G\,L\,E};
+  \node[modelbox, text width=27mm, below=3mm of cw, align=left] (vit)
+    {\textbf{Viterbi: best alignment}\\
+     $+$ emission: tap matches letter\\
+     $-$ penalty: extra tap\\
+     $-$ penalty: missed letter\\
+     $+$ bonus: movement (optional)\\
+     $+$ bonus: fast repeat (optional)};
+  \node[resultbox, text width=27mm, below=3mm of vit] (sc) {Score = best path $-$ background};
+  \draw[flow] (cw) -- (vit);
+  \draw[flow] (vit) -- (sc);
+  \draw[flow] (2.75,-0.6) -- (vit.west);
+\end{tikzpicture}

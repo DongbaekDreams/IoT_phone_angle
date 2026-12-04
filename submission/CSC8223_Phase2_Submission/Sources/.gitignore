@@ -1,0 +1,46 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+
+# Secrets: never commit tokens or credentials
+*.token
+.env
+.env.*
+secrets.*
+github_token*
+*.keystore
+*.jks
+
+# Raw data exports must never be committed (only weights/metrics go to git)
+/exports/
+/export/
+/trials/
+*.trials.json
+trials_*.json
+trial_*.json
+
+# Local phone pulls / typed-replay dumps (UUID trial JSONs, tarballs)
+/tools/typed_pull/
+/tools/typed_replay/
+/tools/typed_data.tar
+/tools/*.tar
+/tools/*.tar.gz
+
+# Local server scratch state
+federation.old-*/
+/server/state/
+
+# Python
+__pycache__/
+*.pyc
+.venv/

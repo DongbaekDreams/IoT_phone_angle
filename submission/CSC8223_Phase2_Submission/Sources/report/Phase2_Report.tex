@@ -1,0 +1,618 @@
+﻿\documentclass[conference,10pt]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{cite}
+\usepackage[table]{xcolor}
+% Confusion-matrix cell shading (correct = green, error = red; deeper = larger count).
+\newcommand{\cmc}[1]{\cellcolor{green!40!white}#1}
+\newcommand{\cme}[1]{\cellcolor{red!28!white}#1}
+\newcommand{\cmeh}[1]{\cellcolor{red!45!white}#1}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc,backgrounds,decorations.pathreplacing}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SUPER-TEMPLATE CONTROLS
+%  \ex{...}      grey italic example text. Write your own version under it,
+%                at the "Write your version here" marker, then delete the \ex.
+%  \dv{T3-C2}    a data value from the app: Table 3, column C, row 2.
+%  \cell{C2}     an empty table cell to fill from the app (code C2).
+%  \examplesfalse  hides every \ex and every marker at once (final version).
+%
+%  SECTION STATUS BADGES (argument = who has / had the section):
+%  \wip{Jacob}     RED    checked out, under work
+%  \bronze{Jacob}  BRONZE done, needs a once-over by the author
+%  \silver{Jacob}  SILVER first, needs the other author
+%  \gold{Jacob}   done and checked by both
+%  \statusfalse    hides every status badge (camera-ready)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newif\ifexamples
+\examplestrue
+\newif\ifstatus
+\statustrue
+\definecolor{exgray}{gray}{0.52}
+\definecolor{fillblue}{RGB}{40,100,190}
+\definecolor{dvred}{RGB}{190,40,40}
+\definecolor{tierred}{RGB}{190,35,35}
+\definecolor{tierbronze}{RGB}{166,98,32}
+\definecolor{tiersilver}{RGB}{95,105,115}
+\definecolor{tiergold}{RGB}{168,126,18}
+\newcommand{\ex}[1]{\ifexamples{\color{exgray}\itshape #1\par}\fi}
+\newcommand{\yours}{\ifexamples\par\noindent{\color{fillblue}\scriptsize\sffamily$\blacktriangleright$ Write your version here\par}\medskip\fi}
+\newcommand{\dv}[1]{{\color{dvred}\upshape\sffamily\footnotesize[#1]}}
+\newcommand{\cell}[1]{{\color{exgray}\scriptsize\sffamily #1}}
+\newcommand{\statusbox}[3]{%
+  \ifstatus
+  \par\noindent
+  {\setlength{\fboxsep}{3.5pt}%
+   \colorbox{#1}{\textcolor{white}{\bfseries\sffamily\scriptsize #2\ --- #3}}}%
+  \par\medskip
+  \fi}
+\newcommand{\wip}[1]{\statusbox{tierred}{RED: checked out / under work}{#1}}
+\newcommand{\bronze}[1]{\statusbox{tierbronze}{BRONZE: done --- needs author once-over}{#1}}
+\newcommand{\silver}[1]{\statusbox{tiersilver}{SILVER: author once-over done --- needs other author}{#1}}
+\newcommand{\gold}[1]{\statusbox{tiergold}{GOLD: done and checked by both}{#1}}
+\definecolor{tierpurple}{RGB}{112,48,160}
+% Insert anywhere: purple reminder (always shown; not gated by \statusfalse).
+\newcommand{\needphoneb}{%
+  \par\noindent
+  {\setlength{\fboxsep}{4pt}%
+   \colorbox{tierpurple}{\textcolor{white}{\bfseries\sffamily\scriptsize NEED PHONE B DATA IN TABLE. AND CORRESPONDING PARA.}}}%
+  \par\medskip
+}
+\renewcommand{\thetable}{\arabic{table}} % so table codes T1, T2, ... match the captions
+
+% IEEEtran \subsubsection is a run-in heading that ends with ":". A following
+% \par (from \silver/\gold) leaves only that short line, so TeX fully justifies
+% it ("Federated          Learning:"). Force a left display heading instead.
+\makeatletter
+\AtBeginDocument{%
+  \def\subsubsection{\@startsection{subsubsection}{3}{\z@}%
+    {1.2ex plus 0.3ex minus 0.2ex}%
+    {0.6ex plus 0.1ex}%
+    {\normalfont\normalsize\bfseries\raggedright}}%
+  % Keep section headings off the bottom of a column.
+  \let\IEEEorigsection\section
+  \let\IEEEorigsubsection\subsection
+  \renewcommand{\section}{\needspace{5\baselineskip}\IEEEorigsection}%
+  \renewcommand{\subsection}{\needspace{4\baselineskip}\IEEEorigsubsection}%
+}
+\makeatother
+
+% Float placement: let floats sit on text pages instead of piling up on float-only pages.
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dbltopfraction}{0.85}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+\setcounter{dbltopnumber}{2}
+% More breathing room between stacked floats and between floats and text.
+\setlength{\floatsep}{1.3\baselineskip plus 0.3\baselineskip minus 0.2\baselineskip}
+\setlength{\textfloatsep}{1.55\baselineskip plus 0.2\baselineskip minus 0.4\baselineskip}
+\setlength{\intextsep}{1.2\baselineskip plus 0.3\baselineskip minus 0.2\baselineskip}
+\setlength{\dblfloatsep}{1.3\baselineskip plus 0.3\baselineskip minus 0.2\baselineskip}
+\setlength{\dbltextfloatsep}{1.55\baselineskip plus 0.2\baselineskip minus 0.4\baselineskip}
+
+% figure styles (colors follow the presentation)
+\definecolor{phone}{RGB}{91,168,155}
+\definecolor{git}{RGB}{96,140,205}
+\definecolor{dec}{RGB}{214,160,40}
+\definecolor{res}{RGB}{225,130,60}
+\tikzset{
+  base/.style={rounded corners=2pt, align=center, font=\tiny, inner sep=2.5pt, minimum height=6.5mm, line width=0.5pt},
+  phonebox/.style={base, draw=phone!80!black, fill=phone!15},
+  gitbox/.style={base, draw=git!80!black, fill=git!15},
+  modelbox/.style={base, draw=git!80!black, fill=git!12},
+  guardbox/.style={base, draw=dec!80!black, fill=dec!15},
+  resultbox/.style={base, draw=res!85!black, fill=res!18},
+  decision/.style={diamond, aspect=1.7, draw=dec!80!black, fill=dec!15, align=center, font=\tiny, inner sep=0.5pt, line width=0.5pt},
+  flow/.style={-{Stealth[length=1.6mm]}, line width=0.5pt, gray!50!black},
+  lbl/.style={font=\tiny, text=gray!30!black},
+  barA/.style={fill=gray!25}, barB/.style={fill=phone!35},
+  barC/.style={fill=git!30}, barD/.style={fill=res!35},
+}
+
+\title{\fontsize{22}{23}\selectfont Federated Learning with Smartphone Sensors: Phone Poses and IMU-Only Search-Query Spotting\par\vspace{-0.6em}}
+
+\author{\IEEEauthorblockN{Carter Tierney and Jacob Cartwright}
+\IEEEauthorblockA{\textit{Georgia State University | Internet of Things | CSC 8223}\\
+\textit{Submission: December 3, 2026}}\vspace{-1.9em}}
+
+% Table bodies live here; place with \TabName or \TabName[!htbp] / \TabName[t] in the prose.
+\newcommand{\TabMain}[1][!htbp]{%
+\begin{table}[#1]
+\centering
+\caption{Held-out accuracy over all 6 poses}
+\label{tab:main}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & Phone A (\%) & Phone B (\%) & Both (\%) \\
+\midrule
+Local A & 100 & 0 & 50 \\
+Local B & 0 & 100 & 50 \\
+Federated & 100 & 100 & 100 \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+%%%%%%%%%%%%
+
+\newcommand{\TabConfusion}[1][t]{%
+\begin{table*}[#1]
+\centering
+\caption{Confusion matrices (rows = true, columns = predicted), combining both phones' held-out trials. Green = correct; red = error. SU/SD = screen up/down, PU/PD = portrait up/down, LL/LR = landscape left/right.}
+\label{tab:confusion}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l|cccccc|cccccc|cccccc@{}}
+\toprule
+& \multicolumn{6}{c|}{Local only, Phone A} & \multicolumn{6}{c|}{Local only, Phone B} & \multicolumn{6}{c}{Federated global} \\
+T\,/\,P & SU & SD & PU & PD & LL & LR & SU & SD & PU & PD & LL & LR & SU & SD & PU & PD & LL & LR \\
+\midrule
+SU & 0&0&0&0&0&0 & \cmc{1}&0&0&0&0&0 & \cmc{1}&0&0&0&0&0 \\
+SD & 0&0&0&0&0&0 & 0&\cmc{1}&0&0&0&0 & 0&\cmc{1}&0&0&0&0 \\
+PU & 0&0&0&0&0&0 & 0&0&\cmc{1}&0&0&0 & 0&0&\cmc{1}&0&0&0 \\
+PD & 0&0&0&\cmc{1}&0&0 & 0&0&0&0&0&0 & 0&0&0&\cmc{1}&0&0 \\
+LL & 0&0&0&0&\cmc{1}&0 & 0&0&0&0&0&0 & 0&0&0&0&\cmc{1}&0 \\
+LR & 0&0&0&0&0&\cmc{1} & 0&0&0&0&0&0 & 0&0&0&0&0&\cmc{1} \\
+\bottomrule
+\end{tabular}
+\end{table*}}
+
+%%%%%%%%%%%%
+
+\newcommand{\TabAblation}[1][!htbp]{%
+\begin{table}[#1]
+\centering
+\caption{Local sensor ablation. Accuracy is on the combined six-pose holdout; poses-seen is the fraction of that phone's trained poses recovered under each sensor mask.}
+\label{tab:ablation}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Phone A} & \multicolumn{2}{c}{Phone B} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Sensor config & Acc.\ (\%) & Poses (\%) & Acc.\ (\%) & Poses (\%) \\
+\midrule
+All (default) & 50 & 100 & 50 & 100 \\
+Gravity only & 50 & 100 & 50 & 100 \\
+Gravity + rotation & 50 & 100 & 50 & 100 \\
+Accel only & 50 & 100 & 50 & 100 \\
+Accel + gyro & 50 & 100 & 50 & 100 \\
+Gyro only & 39 & 78 & 14 & 27 \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+%%%%%%%%%%%%
+
+\newcommand{\TabTyped}[1][!htbp]{%
+\begin{table}[#1]
+\centering
+\caption{Typed-word query spotting from the Extra credit report (Local = on-device CV; Federated = averaged model scored on this phone).}
+\label{tab:typed}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Phone A} & \multicolumn{2}{c}{Phone B} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Metric & Local (\%) & Fed.\ (\%) & Local (\%) & Fed.\ (\%) \\
+\midrule
+Query accuracy & 74.5 & 76.2 & 59 & 64 \\
+Query macro-F1 & 75.0 & 76.5 & 60 & 63 \\
+False-flag rate (other) & 22.8 & 21.1 & 29 & 22 \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+%%%%%%%%%%%%
+
+\newcommand{\TabTypedCM}[1][!htbp]{%
+\begin{table}[#1]
+\centering
+\caption{Typed-word confusion, local versus federated by phone (rows = true, columns = predicted). Green = correct; red = error (deeper = more counts).}
+\label{tab:typedcm}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}c l|ccc|ccc@{}}
+\toprule
+& & \multicolumn{3}{c|}{Local} & \multicolumn{3}{c}{Federated} \\
+Phone & T\,/\,P & google & yahoo & other & google & yahoo & other \\
+\midrule
+\multirow{3}{*}{A}
+  & google & \cmc{63} & \cme{1} & \cmeh{24} & \cmc{65} & \cme{4} & \cmeh{19} \\
+  & yahoo & \cme{2} & \cmc{61} & \cmeh{20} & \cme{1} & \cmc{62} & \cmeh{20} \\
+  & other & \cmeh{19} & \cme{9} & \cmc{95} & \cmeh{18} & \cme{8} & \cmc{97} \\
+\midrule
+\multirow{3}{*}{B}
+  & google & \cmc{22} & 0 & \cmeh{19} & \cmc{32} & \cme{5} & \cme{4} \\
+  & yahoo & \cme{2} & \cmc{23} & \cmeh{18} & \cme{4} & \cmc{16} & \cmeh{23} \\
+  & other & \cmeh{9} & \cme{3} & \cmc{29} & \cme{1} & \cme{8} & \cmc{32} \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+\newcommand{\TabTypedDiag}[1][!htbp]{%
+\begin{table}[#1]
+\centering
+\caption{Extra-credit diagnostics beyond the query confusion matrix. H = hold-out (Play trials with touch labels); L = live (normal-keyboard searches).}
+\label{tab:typeddiag}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}clcccc@{}}
+\toprule
+& & \multicolumn{2}{c}{Phone A} & \multicolumn{2}{c}{Phone B} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+& Metric & Local & Fed. & Local & Fed. \\
+\midrule
+H & Tap detection precision (\%) & 84 & 87 & 81 & 83 \\
+H & Tap detection recall (\%) & 90 & 90 & 88 & 90 \\
+H & Idle false taps / min & 21 & 15 & 37 & 40 \\
+H & Keyboard row accuracy (\%) & 44 & 44 & 49 & 45 \\
+H & Exact key accuracy (\%) & 14 & 12 & 16 & 6 \\
+H & Mean pos.\ error (keys) & 2.75 & 2.79 & 2.65 & 2.69 \\
+H & Thumb-side accuracy (\%) & 93 & 91 & 94 & 94 \\
+\midrule
+L & Query accuracy & 49/69 & 51/69 & 13/20 & 15/20 \\
+L & Blocked words caught & 29/41 & 30/41 & 7/12 & 8/12 \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+%%%%%%%%%%%%
+
+\begin{document}
+\maketitle
+
+\thispagestyle{plain}
+\pagestyle{plain}
+
+\begin{abstract}
+
+Modern phones carry motion sensors that contain data which can reveal far more about a user than they may wish to reveal. This project completed two primary objectives. First, a federated learning (FL) system was constructed using two phones and trained to recognize six phone poses from sensors without data sharing between the two phones. Each phone only sees three of the six poses, and we trained a softmax classifier on summary features. The two models were combined via federated averaging (FedAvg) through a private GitHub repository. The local models each reached perfect accuracy on their three locally trained poses, with zero percent accuracy on poses unseen. The federated global model reached 100\% accuracy on all six poses on both phones. A sensor ablation showed that gravity or acceleration alone was enough to identify each pose, while the gyroscope alone was not. As an extra-credit extension, a model was developed that flagged a user for typing blocked words into a search bar, without ever seeing what word was typed or what keys were pressed. This was achieved using only the sensors on the phone such as the accelerometer and gyroscope---and without reading the keyboard---reaching a macro-F1 score of 75.0\% on a locally trained model and 76.5\% following federation on Phone~A, and 60\% and 63\% on Phone~B.
+
+\end{abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}
+
+% figure*/table* can only appear at the top of a LATER page, so their source sits about a page ahead of the text that cites them.
+\begin{figure*}[t]
+  \centering
+  \resizebox{\textwidth}{!}{\input{figures/fig_pose_pipeline.tex}}
+  \caption{The on-device pose model. Each trial is reduced to 22 numbers and scored by a linear softmax classifier; only the weights $W$ and $\mathbf{b}$ are ever shared to the global model.}
+  \label{fig:pose}
+\end{figure*}
+% Rubric (10 pts): background and motivation, problem definition, system overview.
+
+\subsection{Phone Poses: Motivation and Problem}
+
+Almost every modern smartphone has an accelerometer, and most also include a gyroscope~\cite{android2025sensors}. Utilized correctly, these sensors provide an extremely rich source of information regarding the phone's environment as well as its interactions with the user. However, these data can have extreme privacy implications, such as revealing a user's physical activity or even nearby speech. This project explores one solution to such a problem, Federated Learning (FL). In classic FL, each device trains a local model on its own data, and shares only model parameters---never raw data---with a central server~\cite{mcmahan2017communication}.
+
+Our assigned task, is to classify six static phone poses: screen up, screen down, portrait up, portrait down, landscape left, and landscape right, using the onboard sensors of two android phones, and without sharing local data. The catch, is that each phone can only see half of the six poses. Thus to train a model that can classify all six poses, we must combine the local models from each phone into a single global model. Data split unevenly like this (non-IID) is known to make federated training harder~\cite{zhao2018federated}.
+
+\subsection{Extra Credit: Detecting Typed Words from Motion}
+
+
+A teen's privacy is important, but so too is their safety. One of the most important responsibilities of parenthood is to protect one's children from harm. To this end, parents consider monitoring their children's online activities; however, for many families, this level of invasion of privacy may be too much. This project explores one solution to such a problem, through building software that can instead flag specific search terms as they are typed without ever needing to read the keys. The core idea behind this approach relies on the idea that every tap moves the phone slightly. Earlier work has shown that these movements can be analyzed to identify which locations or keys on the keyboard were pressed~\cite{cai2011touchlogger,owusu2012accessory,xu2012taplogger,miluzzo2012tapprints}. In prior research, this sort of reverse engineering was typically framed as an attack, however, we instead repurpose it as a minimally intrusive alternative to keystroke logging. When safety and privacy are in tension, our goal is to find a solution that maximizes the former, while minimizing the cost to the latter.
+
+This problem comes with a substantial increase in complexity---and with it difficulty---relative to the pose classification task. A single tap may only last ~20 ms and the degree to which the phone moves is slight. We therefore set out to answer three core questions:
+\begin{enumerate}
+    \item Can a word be deduced from tap motion alone?
+    \item If so, with what accuracy, and how often does it misidentify other words?
+    \item Does a model trained on one person's phone transfer to another person's phone, and does federation improve accuracy?
+\end{enumerate}
+
+
+\subsection{System Overview and Contributions}
+
+
+We met our project requirements by building a native Android application that runs on-device pose classification. Our unique contributions are:
+\begin{itemize}
+  \item An on-device pose classification pipeline, trained on many two-second trials using a softmax classifier and live inference;
+  \item Federated training through a GitHub repository, where a privacy guard ensures only weights and counts leave the phone;
+  \item A sensor ablation study which examines which sensors support pose position classification and which do not;
+  \item An IMU-only search-query spotting model that detects and flags pre-defined search terms via tap motion, coupled with a federated model that only shares model weights;
+\end{itemize}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Methodology}
+% Rubric (40 pts): proposed algorithms/methods, adopted models, system
+% architecture/components, design justifications, and analysis.
+
+\subsection{Six-Pose Classification}
+\label{sec:method-pose}
+
+
+\subsubsection{System Architecture}
+
+The app is built from multiple parts: a sensor collector, a trial recorder, an on-device trial storage, a preprocessor, local trainer, model storage, and a federation layer. The mobile app has five tabs with guided steps to follow the order of the workflow: Home (a checklist of next steps), Collect, Model, Sync, and Results. We finished the entire local pipeline on one phone before adding any federation. This allowed federation to be built around the local trainer which we knew already worked.
+
+\subsubsection{Data Collection and Non-IID Split}
+
+Each pose has its own set of training examples, which are two-second recordings of the phone held in that one pose. In the screen down and portrait down poses, the screen cannot easily be tapped once the phone is in position, so a short countdown runs before recording begins. Before recording, the app also compares a hard coded, cosine-distance-based expected direction from the live sensor readings to the direction expected for that pose and warns the user if the pose they are training does not match the phones actual current pose. This hard coded tool is kept entirely independently training. Table~\ref{tab:split} shows how the poses are divided between the two phones. On each phone, every fourth trial of each pose recorded is set aside for testing and not used to train the model.
+
+\begin{table}[!htbp]
+\centering
+\caption{Non-IID pose split and trial counts per phone.}
+\label{tab:split}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lp{0.40\linewidth}ccc@{}}
+\toprule
+Phone & Primary poses & Total & Train & Holdout \\
+\midrule
+A (Jacob) & Portrait down, landscape left, landscape right & 31 & 22 & 9 \\
+B (Carter) & Screen up, screen down, portrait up & 34 & 25 & 9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Feature Extraction and Local Model}
+
+Fig.~\ref{fig:pose} shows the model that ran on each phone. Although both phones request sensor data at the same Android sampling rate, the actual sampling rates differ between devices. We therefore down sample every two-second trial to at most 64 samples, so that trials from either phone have the same shape before any features are computed. Since each pose is held still, a trial can be summarized by the mean and standard deviation of each sensor axis for gravity, acceleration, and gyroscope, plus the mean of the rotation quaternion. This produces a vector of 22 features:
+
+\begin{equation}
+\mathbf{x} = \big[\,\bar{\mathbf{g}},\ \mathbf{s}_{g},\ \bar{\mathbf{a}},\ \mathbf{s}_{a},\ \bar{\bm{\omega}},\ \mathbf{s}_{\omega},\ \bar{\mathbf{q}}\,\big] \in \mathbb{R}^{22},
+\label{eq:features}
+\end{equation}
+
+Here, $\bar{\mathbf{g}}$, $\bar{\mathbf{a}}$, and $\bar{\bm{\omega}}$ are the average gravity, acceleration, and angular velocity, and each $\mathbf{s}$ term is the matching standard deviation. The final term, $\bar{\mathbf{q}}$, is the average rotation-vector quaternion, which describes the orientation of the phone. To classify these features, we use multinomial logistic regression:
+
+\begin{equation}
+p_c(\mathbf{x}) = \frac{\exp(\mathbf{w}_c^{\top}\mathbf{x} + b_c)}{\sum_{k=1}^{6}\exp(\mathbf{w}_k^{\top}\mathbf{x} + b_k)},
+\label{eq:softmax}
+\end{equation}
+
+The model is trained with stochastic gradient descent to minimize the cross-entropy loss, with a small L2 penalty. A local baseline model is trained from scratch for 80 epochs over the data. We chose this simple model for three reasons. First, each pose is defined by which axis of the phone points up, so the six classes can be separated almost perfectly by linear boundaries. Second, the model has only $6\times22+6=138$ parameters, as such in our experimentation it trained in under a second on a phone. Third, and most importantly, two linear models can be averaged reliably, which is the operation that FedAvg performs for an efficient federated model.
+
+\subsubsection{Federated Learning}
+
+Fig.~\ref{fig:round} shows the steps in each federated round. A phone downloads the latest global model, continues training it on its own data, and then uploads the updated model along with the number of training samples it used, $n_u$. Once both phones have uploaded their updates, the two models are averaged, with each weighted by its sample count:
+
+\begin{equation}
+W_{r} = \sum_{u\in\{A,B\}} \frac{n_u}{n_A+n_B}\,W_{r,u},
+\label{eq:fedavg}
+\end{equation}
+and likewise for the bias $\mathbf{b}_r$.
+
+\begin{figure}[!t]
+  \centering
+  \resizebox{0.85\linewidth}{!}{\input{figures/fig_fedavg_round.tex}}
+  \caption{One round of federated learning (FedAvg).}
+  \label{fig:round}
+\end{figure}
+
+Training within a round starts from the global model and runs for only 40 epochs, half as many as the local baseline. Keeping local training short limits \textit{client drift}, which is the tendency of each phone to pull the shared model toward its own three poses~\cite{karimireddy2020scaffold,li2020fedprox}. Each phone also stores four models separately: its local baseline, its current round update, the global model, and the other phone's baseline. This ensures that the local models remain independent baselines, as the course project required.
+
+\begin{figure}[!t]
+  \centering
+  \resizebox{0.85\linewidth}{!}{\input{figures/fig_github_sharing.tex}}
+  \caption{Phones share weights through a private GitHub repository and never share any data with the other phone. Every upload is a git commit, so the commit log doubles as an audit trail.}
+  \label{fig:github}
+\end{figure}
+
+Fig.~\ref{fig:github} shows how the phones exchange model weights. Each phone writes its update to a private GitHub repository through the GitHub Contents API, using an access token that works only for that repository. The averaging step can run on either phone or on a laptop. The aggregator waits for both local updates, writes the new global model, and moves on to the next round. Before anything is uploaded, a component called PrivacyGuard checks the contents against a list of permitted fields (weights, trial counts, and round number) and rejects anything that looks like raw sensor data. For phones on the same network, a local (LAN) server offers the same functions, built as a secondary route; however, in practice for all experimentation, the GitHub path was utilized instead. Sharing weights is of course not guaranteed to be perfectly private~\cite{zhu2019deep}. However, for a 138-parameter model trained on still poses, the risk to privacy is slim.
+
+\subsubsection{Technical Contribution: Sensor Ablation}
+
+To find out which sensors actually contribute to identifying a pose, the Experiments screen in the app retrains the local model with six different sensor combinations: all sensors, gravity only, gravity and rotation, accelerometer only, accelerometer and gyroscope, and gyroscope only. The values from excluded sensors are set to zero instead of being removed. This keeps the feature vector at 22 values, so any two models can still be averaged. Each combination is trained only on local data and tested on the same held-out trials. 
+
+\subsubsection{Experimental Protocol}
+
+Our experiments used two physical phones, Phone~A (Jacob) and Phone~B (Carter), with the poses divided as shown in Table~\ref{tab:split}, so that the data is non-IID. The main pose results use all sensors and three federated rounds, with weights exchanged through GitHub. Held-out accuracy and confusion matrices come from the app's Model summary, the Sync screen after downloading the global model, the Local and Federated scores on the Ablations screen for each phone's held-out trials, and the exported matrices.
+
+\subsection{Extra Credit: IMU-Only Search-Query Spotting}
+\label{sec:method-typed}
+
+
+\begin{figure*}[t]
+  \centering
+  \resizebox{0.92\textwidth}{!}{\input{figures/fig_typed_pipeline.tex}}
+  \caption{Typed-word spotting, from motion to a flag. No text, key, or keyboard event is ever read during live detection.}
+  \label{fig:typed}
+\end{figure*}
+
+\subsubsection{First Attempt}
+
+Our first design treated each typed word as a single time series and classified it using MiniRocket features~\cite{dempster2021minirocket}. This approach did not work well for two reasons. First, we did not have enough data to capture the shape of each word. Second, it was too slow to run continuously, lagging by more than a second. We therefore replaced it with a method that scores individual taps and then combines them into words.
+
+\subsubsection{Data Collection and Labels}
+
+In this project, \texttt{google} and \texttt{yahoo} stand in for blocked search terms. Data comes from two modes. In \textit{Play}, the user types on an in-app keyboard that records where and when each key was touched; those touches label the IMU for training only and are never used as model input. In \textit{Listen}, the user types in a real search box with the phone's system keyboard---the setting we actually want to detect---where we cannot read key positions. Because tapping on the in-app keyboard felt stronger than on the system keyboard, a model trained on Play alone transferred poorly, so we also save Listen searches for retraining. For each character that appears in the search box, we label the strongest IMU tap 35 to 150\,ms earlier. As the Listen dataset was much smaller than the Play dataset---and was the intended target---its training examples were weighted at triple that of Play. Sensors run at 200\,Hz and are resampled to a common 5\,ms grid across phones. The primary metrics analyzed are macro-F1 score and accuracy.
+
+\subsubsection{Tap Detection and Features}
+
+Fig.~\ref{fig:typed} shows the complete process. First, a trained detector finds the moment each tap begins. Each tap is then described by the 22 numbers shown in Fig.~\ref{fig:tapfeat}: rotation and acceleration are tracked over short time windows after the tap begins, as well as the peak gyroscope reading, the motion just before the tap, the direction of gravity, and the strength of the tap. Two ridge regression~\cite{hoerl1970ridge} models use these numbers to estimate the $(x, y)$ position of the tap on the keyboard. A logistic model predicts which thumb made the tap from left vs.\ right key positions, and another scores motion between consecutive taps.
+
+\begin{figure}[!t]
+  \centering
+  \resizebox{0.9\linewidth}{!}{\input{figures/fig_tap_features.tex}}
+  \caption{Each tap becomes 22 numbers, computed over fixed windows around its onset.}
+  \label{fig:tapfeat}
+\end{figure}
+
+\subsubsection{Word Spotting}
+
+\begin{figure}[!t]
+  \centering
+  \resizebox{0.9\linewidth}{!}{\input{figures/fig_viterbi.tex}}
+  \caption{Each tap is scored against each key; the Viterbi algorithm finds the best path through the grid for a candidate word. The highlighted path aligns six taps to G-O-O-G-L-E.}
+  \label{fig:viterbi}
+\end{figure}
+
+Individual keys are extremely difficult to identify reliably, so the system does not try to read them one at a time. Instead, for each candidate word $w$, it scores how well each tap $i$ matches each key $k$. This score, called the emission score, is based on a Gaussian distribution around the calibrated center of the key:
+
+\begin{equation}
+e_{i,k} = \log \mathcal{N}\!\big(\hat{\mathbf{p}}_i;\ \alpha\,\mathbf{c}_k + \bm{\beta},\ \sigma^2 I\big),
+\label{eq:emission}
+\end{equation}
+
+Here, $\hat{\mathbf{p}}_i$ is the predicted position of the tap and $\mathbf{c}_k$ is the center of the key. The Viterbi algorithm~\cite{viterbi1967error} then finds the best way to match the sequence of taps to the letters of the word. It allows for extra taps and missed taps, but applies a penalty for each (Fig.~\ref{fig:viterbi}):
+
+\begin{equation}
+V_{i,j} = \max\!\big\{V_{i-1,j-1} + e_{i,\ell_j},\ \ V_{i-1,j} - \pi_{\mathrm{x}},\ \ V_{i,j-1} - \pi_{\mathrm{m}}\big\},
+\label{eq:viterbi}
+\end{equation}
+
+Here, $\ell_j$ is the $j$-th letter of the word $w$, and $\pi_{\mathrm{x}}$ and $\pi_{\mathrm{m}}$ are the penalties for extra and missed taps. The final score for a word, $S_w$, is the score of its best match minus the score of a general background model. Similar-looking words, such as \texttt{googly} and \texttt{yoga}, are also scored, following an approach used for keyword spotting in speech~\cite{rose1990hmm}. A target word $t$ is flagged when:
+
+\begin{equation}
+S_t - \log\!\Big(1 + \sum_{c\,\in\,\text{lookalikes}} \rho\, e^{S_c}\Big) \;\geq\; \tau .
+\label{eq:flag}
+\end{equation}
+
+A search is considered finished when the user pauses for three times their median gap between taps, limited to between 450 and 1000\,ms. Scoring a search takes less than one millisecond.
+
+\TabConfusion
+
+\subsubsection{Federating the Typed Model}
+
+Table~\ref{tab:shared} shows which parts of the typed model are shared and which parts stay on each phone. The shared weights learn what a tap looks like in general, no matter who is typing. Some features only scale locally, for many reasons. There are differences in how each person holds their phone, and differences between the phone sensors themselves, which we handled by scaling those adjustments locally. This model combines FedAvg for the shared weights with local normalization, as in FedBN~\cite{li2021fedbn}. During averaging, each phone is weighted by its number of training taps.
+
+\begin{table}[!htbp]
+\centering
+\caption{What the typed model shares and what stays on each phone.}
+\label{tab:shared}
+\begin{tabular}{@{}p{0.45\linewidth}p{0.45\linewidth}@{}}
+\toprule
+Shared (averaged) & Kept on each phone \\
+\midrule
+Tap detector weights & Feature scaling (mean, std) \\
+Position model weights & Position calibration (grip) \\
+Thumb-side model weights & Detector and flag thresholds \\
+Movement model weights & Weights on thumb, timing, \\
+Same-key vs.\ different-key stats & \quad and movement cues \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Evaluation}
+% Rubric (30 pts): experiment/demo settings, results, observations, inferences.
+% Numbers below are read from the app screens that expose them today:
+% Model / Sync / Ablations for poses; Extra credit for typed words.
+%
+
+\subsection{Assigned Project: Six-Pose Classification}
+
+
+As expected, each local model scored perfectly on its own three poses and failed to detect any of the other 3 poses (Table~\ref{tab:main}). Following federation, the global model scored 100\% accuracy for all 6 poses on both devices.
+\TabMain
+
+Table~\ref{tab:confusion} shows a confusion matrix for each model, with local~A scoring non-zero only for portrait down, as well as landscape left/right, whereas local~Bs scores were perfectly mirrored; scoring non-zero for screen up/down as well as portrait up, with the global model scoring perfectly for all poses.
+
+Table~\ref{tab:ablation} reports the local sensor ablation on both phones. Under all configurations that keep either the gravity or linear acceleration sensors, the accuracy on the locally-trained poses was 100\%. Gyroscope-only stood out as the singular exception, collapsing to 39\% and 14\% accuracy on Phone~A and Phone~B respectively. The difference in performance between devices likely comes down to the types of poses measured, and how they are measured. Poses when resting on the table are static and provide no distinct pattern of rotation across one axis relative to the other poses in which movement might be either more erratic or less pronounced.
+\TabAblation
+
+Three federated rounds were sufficient to achieve perfect accuracy on the hold-out poses, as well as in live trials. As such, no more training was necessary, and relatively we did not need too many samples of data. The rounds themselves were fast, however, organizing training across both phones took far longer, as Section~\ref{sec:outcomes} discusses.
+
+\subsection{Extra Credit: IMU-Only Search-Query Spotting}
+
+
+
+On phone A, which had the largest training dataset, local word-spotting reached scores of 75.0\% macro-F1 (74.5\% accuracy) with a 22.8\% false-flag rate (Table~\ref{tab:typed}). Following federation, the federated model on this phone reached scores of 76.5\% macro-F1 (76.2\% accuracy) with 21.1\% false flags. On Phone~B, accuracy rose from 59\% to 64\%, macro-F1 from 60\% to 63\%, and false flags fell from 29\% to 22\%.
+\TabTyped
+
+
+For Phone~A, Table~\ref{tab:typedcm} shows the confusion matrix for the local and federated models, with the most common error being blocked words predicted as other. Indeed, Google and Yahoo were rarely confused with each other. Among actual Google and Yahoo examples, only 3/171 (1.8\%) were incorrectly flagged as the other blocked word, increasing to only 5/171 (2.9\%) post-federation. Errors were much more likely to involve the other category. In this manner, the primary errors category for Google / Yahoo combined was other accounting for 44/171 (25.7\%) classifications locally, dropping to 39/171 (22.8\%) post-federation. Conversely, when other was the true class, 28/123 (22.8\%) and 26/123 (21.1\%) were labelled as Google or Yahoo respectively.
+\TabTypedCM
+
+It is likely that this discrepancy is a function of the heterogeneity of the training data for the other category, for which word length, and taps may have varied substantially. This would also explain the increased accuracy of the federated model relative to the local model due to the different phone sensors and typing styles of the users being accounted for. The Google and Yahoo motion data may have been less constrained to a single pattern, and thus the model may have been better able to generalize. We also ran about 2.4 times as many trials on Phone~A as on Phone~B on purpose, to see how the model performs on each phone with different amounts of data. This likely explains why Phone~B's local model scored lower and missed more blocked words.
+
+
+The main accuracy, F1, and false-flag results, along with Table~\ref{tab:typedcm}, combine every typed query on a phone, including both in-app Play trials and searches from the normal keyboard. Table~\ref{tab:typeddiag} breaks out two additional views that the confusion matrix does not show. \textbf{Hold-out diagnostics} are measured only on Play trials that have touch labels, and cover tap detection, keyboard row, exact key, position error, and thumb side. We expect exact key accuracy to be only about 10--15\%. We report it to show that spotting a word does not require reading individual keys. On Phone~A, tap-detection precision rose from 84\% to 87\% after federation, recall stayed at 90\%, keyboard-row accuracy stayed at 44\%, and exact-key accuracy fell slightly from 14\% to 12\%; thumb-side accuracy remained high (93\% local, 91\% federated). On Phone~B, tap precision rose from 81\% to 83\% and recall from 88\% to 90\%, but row accuracy fell from 49\% to 45\% and exact-key accuracy from 16\% to 6\%. \textbf{Live (real keyboard)} results come from a smaller set of searches typed on the phone's normal keyboard, which tests how well the model carries over to everyday typing. On Phone~A, this set had 69 queries, 41 of which were stand-ins for blocked terms. Federation raised live query accuracy from 49/69 (71.0\%) to 51/69 (73.9\%) and blocked-word catch rate from 29/41 (70.7\%) to 30/41 (73.2\%), and reduced idle false taps from 21 to 15 per minute. On Phone~B, the live set had 20 queries, 12 of which were blocked terms. Federation improved live accuracy from 13/20 (65\%) to 15/20 (75\%) and blocked-word catch rate from 7/12 (58\%) to 8/12 (67\%), but idle false taps rose from 37 to 40 per minute. Row and exact key accuracy remained weak for both the local and federated models.
+\TabTypedDiag
+
+The primary results seen in Table~\ref{tab:typedcm} pool all types of queries per phone (saved datasets, plus live queries.) Table~\ref{tab:typeddiag} shows a more granular view of performance.
+
+\textbf{Answers to our research questions.}
+\begin{enumerate}
+  \item \textbf{Question 1: Can a word be deduced from tap motion alone?} Yes, but with limitations. On Phone~A, the local model correctly classified 74.5\% of queries as google, yahoo, or other. However, the model falsely flagged 22.8\% of other searches, struggles to determine the exact key pressed, and would falsely detect taps that never happened due to natural and noisy phone movement.
+  \item \textbf{Question 2: If so, with what accuracy, and how often does it misidentify other words?} The local model on Phone~A reached 74.5\% accuracy and wrongly flagged 22.8\% of other searches. On Phone~B, it reached 59\% accuracy and wrongly flagged 29\%.
+  \item \textbf{Question 3: Does a model trained on one person's phone transfer to another person's phone, and does federation improve accuracy?} Direct transfer is limited: phones, sensors, and typing styles differ, so a model trained on one user is not a drop-in replacement for another. Federation did help, but unevenly. Phone~A already had a robust local model and the larger extra-credit set, and it specifically improved after averaging---query accuracy from 74.5\% to 76.2\%, macro-F1 from 75.0\% to 76.5\%, and false flags from 22.8\% to 21.1\%---likely by picking up additional edge-case examples from Phone~B. Phone~B, with fewer extra-credit trials, was more mixed: query accuracy rose from 59\% to 64\% and false flags fell from 29\% to 22\%, but exact-key accuracy fell from 16\% to 6\% and keyboard-row accuracy from 49\% to 45\%. Because Phone~A contributed about 2.4 times as many taps, Phone~B's smaller dataset was overwhelmed by Phone~A's weights in the average. Unlike the pose task, the typed-word federation also did not restrict which features were trained on which phone.
+\end{enumerate}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Learning Outcomes}
+\label{sec:outcomes}
+% Rubric (18 pts): tasks accomplished by each team member, reasons for
+% unaccomplished tasks or failures, lessons learned (project and teamwork).
+
+\subsection{Tasks Accomplished by Each Member}
+
+
+Table~\ref{tab:contrib} summarizes who led and who supported in each area. Carter primarily led the Phase 1 report, prepared the presentation slides and initial research, as well as contributing fixes to some major issues in the codebase, such as maintaining the proper non-IID split, fixing the holdout rules, and adding model recovery from federation resets. Jacob took on a larger share of the general model implementation and report writing, including the android application platform, the pose federation pipelines, the typed-word extension, and the draft for this report.
+
+\begin{table}[!t]
+\centering
+\caption{Contributions by area (L = led, S = supported, NA = not applicable).}
+\label{tab:contrib}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Area & Jacob & Carter \\
+\midrule
+Phase 1 survey and design report & S & L \\
+Presentation slides & S & L \\
+Android app, UI, and sensor pipeline & L & S \\
+Feature extraction, model, and training & L & S \\
+Evaluation and ablation tooling & L & S \\
+Federation protocol and GitHub transport & L & S \\
+Privacy guard and automated tests & L & S \\
+Fixes: non-IID split, holdout, reset recovery & S & L \\
+Typed-query extension & L & S \\
+Data collection, Phone A (Jacob's) & L & NA \\
+Data collection, Phone B (Carter's) & NA & L \\
+Federated rounds on two phones & S & L \\
+Phase 2 report & L & S \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Unaccomplished Tasks and Failures}
+
+
+Our primary failure was in the typed-word extension. The first approach was implemented as a MiniRocket classifier~\cite{dempster2021minirocket}, a classifier known for its fast, yet near SOTA performance for time-series data classification tasks, predicting on a rolling time window. However, its performance was poor. Not only was this 'lightweight' classifier too heavy for our constrained edge devices, its accuracy was poor on these types of data. While we cannot say for sure what exactly caused this poor performance, we suspect that it was likely due to the inconsistent nature of motion during typing, as well as the lack of data to represent the shape of data in each word after down-sampling. Moreover, while down sampling may have been the cause of poor performance, it was a required step to run the model. Even with the down sampling, the edge device was already pushed to its limits of processing power.
+
+\subsection{Working with AI Assistants}
+
+
+This project was built with a mixture of AI coding assistants, mainly Claude Code and Cursor. Jacob had significant experience working with time-series data, but little experience with either Kotlin or building android apps. On the other end, Carter's background in full stack web development meant he was more comfortable with the mobile platform aspects of the project, but was limited in his experience with IoT applications and data analysis. The greatest knowledge gap was therefore not \textit{what} to build, instead it would be more accurately described as \textit{how it should be built}, with respect to android development and federated model training.
+
+After the model was trained and ablation studies were run, we collaborated with AI to optimize the level of system design. For example, which sensors specifically to record, sampling rate matching between devices, how trials should be summarized, which sort of model to employ, and so on. Many of the lower-level specifics, such as the exact feature layout, learning rates, and the general kotlin structure of code for a mobile app were proposed by AI and accepted after review.
+
+The extra credit model followed a different path. The topic was ours in its entirety, and the first attempt at completion was structured around Jacob's previous research expertise using MiniRocket for time classification. After determining that model would be a poor fit, Jacob suggested switching to a simpler model based on expected tap positions. What began as a simple x-y coordinate model quickly expanded after its limitations became clear. Following several rounds of collaborative discussion and further research, with the help of AI, we settled on the current configuration that uses a combination of position, and timing, along with the Viterbi algorithm to score whole words on the entire tap pattern rather than by each individual tap.
+
+It should be noted, that while we used the AI assistants to guide our design, we ultimately made the final decisions on design. There were many proposals from AI that made little sense, such as removing certain features or planning entirely out of our projects scope. Moreover, collaboration with AI should not be mistaken for a loss of learning or understanding. It was through this approach that we were both able to explore methods that otherwise may not have been considered. Where we may previously have simply settled for x-y coordinates, we were able to expand to more complex features such as position based emissions. We expected to have to guess each letter correctly for predictions, and we were instead pointed to explore other approaches such as the Viterbi algorithm to score whole words.
+
+With respect to professional and academic development, we both gained valuable experience working with AI that will continue to be useful in our future careers. In a way, rather than being limited by our skills in low-level programming, we were able to focus on higher-level aspects of the project, and as a consequence we were able to deliver a more complete innovative project.
+
+\subsection{Lessons Learned}
+
+
+\textbf{Synchronous rounds are a coordination problem.} Our GitHub federated learning protocol was not set up to allow for training on phones not under each developer's control. There was also no automated schedule, and this meant that in order to run a federated round, the first developer to complete their training was required to wait for the second developer to complete their training protocol as well. On several occasions, given our conflicting schedules, this became a bottleneck.
+
+\textbf{Labels are just as important as the model.} Two different failure paths compounded this lesson for us. An early baseline confused landscape left versus right. This was fixed with ease, but this was a reminder to carefully check class labels and outputs. Had the classes been less clearly distinguished to the human eye, this may have escaped detection. A similar problem occurred with the word-typed model. Here, we saved live keyboard searches for future use in training. However, the model was not clearly able to delineate between someone fidgeting with the phone or irregular sensor motion, resulting in large quantities of junk (mislabeled) data being stored. This was eventually fixed by a wipe of the training set, more careful data labelling, and the collection of new data after the wipe.
+
+\textbf{Teamwork.} Our largest teamwork challenge was coordination of schedules while ensuring different parts of the project came together on time. As so much of the system was dependent on earlier parts, some tasks were reassigned along the way in order to maintain a consistent pace, resulting in a less balanced workload than originally intended. In hindsight, smaller tasks with explicit and non-negotiable deadlines, as well as scheduled joint sessions would have helped massively.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Conclusion}
+
+
+The pose classification study showed that federated learning is able to achieve tasks that would be impossible under regular local training when two phones each only have access to data for half of the classes. This model achieves a strong and comprehensive global model without either phone having to share local sensor data. The ablation study showed that the pose classification task can be achieved with perfect accuracy using a variety of motion sensors, and that the gyroscopic sensor provides the least value, if any, when detecting static poses.
+
+Similarly, the word-typed detection study showed that word spotting with strong accuracy may be achieved through tap motion alone, and that federated learning can be used to further improve accuracy. This raises promising opportunities for privacy-preserving parental controls where the child's device can block certain search terms without individual keystrokes needing to be recorded. Future work may explore detection under detection-avoidance scenarios or across a greater range of words. Future work should also explore how one global model can be trained to accurately detect words typed for many different types of users and phones.
+
+\def\IEEEbibitemsep{0pt}
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

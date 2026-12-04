@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "type": "result",
+  "clientId": "canada-personal",
+  "clientRole": "CLIENT_B",
+  "modelKind": "local_baseline",
+  "round": 0,
+  "sensorConfig": "all",
+  "evalCount": 9,
+  "accuracy": 1,
+  "macroF1": 0.5,
+  "classes": [
+    "screen_up",
+    "screen_down",
+    "portrait_up",
+    "portrait_down",
+    "landscape_left",
+    "landscape_right"
+  ],
+  "sessionTags": [],
+  "createdAtEpochMs": 1795925736966,
+  "perClass": [
+    {
+      "pose": "screen_up",
+      "accuracy": 0,
+      "f1": 0,
+      "support": 0
+    },
+    {
+      "pose": "screen_down",
+      "accuracy": 0,
+      "f1": 0,
+      "support": 0
+    },
+    {
+      "pose": "portrait_up",
+      "accuracy": 0,
+      "f1": 0,
+      "support": 0
+    },
+    {
+      "pose": "portrait_down",
+      "accuracy": 1,
+      "f1": 1,
+      "support": 3
+    },
+    {
+      "pose": "landscape_left",
+      "accuracy": 1,
+      "f1": 1,
+      "support": 3
+    },
+    {
+      "pose": "landscape_right",
+      "accuracy": 1,
+      "f1": 1,
+      "support": 3
+    }
+  ],
+  "confusion": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      3,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      3
+    ]
+  ]
+}

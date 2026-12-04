@@ -1,0 +1,29 @@
+% Fig: phones share weights through GitHub, never data (slides 5 and 6)
+\begin{tikzpicture}
+  \node[phonebox, text width=19mm] (A) at (0,0.95)
+    {\textbf{Phone A}\\trains 40 passes\\from last global};
+  \node[phonebox, text width=19mm] (B) at (0,-0.95)
+    {\textbf{Phone B}\\trains 40 passes\\from last global};
+  \node[guardbox, text width=21mm] (pg) at (2.75,0)
+    {\textbf{PrivacyGuard}\\only weights, trial\\counts, and round\\number get out};
+  \node[gitbox, text width=31mm] (repo) at (5.95,0)
+    {\textbf{Private GitHub repo}\\[1pt]
+     \texttt{\tiny rounds/NNNN/updates/<phone>.json}\\
+     \texttt{\tiny rounds/NNNN/global.json}\\
+     \texttt{\tiny latest.json}};
+  \node[modelbox, text width=31mm] (agg) at (5.95,1.85)
+    {\textbf{FedAvg} (phone or laptop)\\waits for both updates};
+
+  \draw[flow] (A.east) -- (pg.west |- 0,0.25);
+  \draw[flow] (B.east) -- (pg.west |- 0,-0.25);
+  \node[lbl, align=center] at (0.95,0) {push\\weights};
+  \draw[flow] (pg) -- (repo);
+  \draw[flow] ($(repo.north)+(-0.35,0)$) -- node[lbl, left] {updates} ($(agg.south)+(-0.35,0)$);
+  \draw[flow] ($(agg.south)+(0.35,0)$) -- node[lbl, right] {global} ($(repo.north)+(0.35,0)$);
+
+  \draw[flow, dashed] (repo.south) |- (-1.35,-1.9) |- (A.west);
+  \draw[flow, dashed] (B.south |- 0,-1.9) -- (B.south);
+  \node[lbl, above] at (3.2,-1.9) {pull global};
+
+  \node[lbl, text=red!70, below=0.5mm of B.south west, anchor=north west, xshift=-1mm] {};
+\end{tikzpicture}
