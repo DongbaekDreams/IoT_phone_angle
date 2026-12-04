@@ -175,7 +175,7 @@ python tools/aggregate_from_git.py            # FedAvg for round latest+1
 python tools/aggregate_from_git.py --commit   # ...and commit + push
 ```
 
-Repository and token setup, with links to GitHub's documentation: see `../README.md`.
+What the sync repository and token need: see `../README.md`.
 
 ## 5. Evaluation code
 

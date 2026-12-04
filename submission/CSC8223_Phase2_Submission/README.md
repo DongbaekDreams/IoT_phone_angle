@@ -7,7 +7,7 @@
 | Path | What it is |
 |------|------------|
 | `CartwrightJ_TierneyC_ProjectReport_IoT.pdf` | Phase 2 project report |
-| `README.md` | This file: package overview and GitHub sync-repository setup |
+| `README.md` | This file: package overview and the phones' sync repository |
 | `Sources/` | All project code, the prebuilt Android client, and its own `README.md` with required software versions and step-by-step build/run instructions for the client app, server, and evaluation code |
 | `Sources/PhoneAngle-debug.apk` | Prebuilt Android client (debug build, installs on Android 8.0+) |
 
@@ -29,78 +29,36 @@ with the dummy value, so with the APK you must enter the repository on the Sync 
 No GitHub token is stored anywhere in the code; tokens are only ever typed into the app on each phone and kept
 in app-private storage (Android backups are disabled for the app).
 
-## Setting up the GitHub sync repository
+## The phones' sync repository (Git mode)
 
-The app has two ways to share model weights between phones: a LAN server (both phones on the same Wi-Fi as a
-laptop; see `Sources/README.md`) and a **GitHub repository used as a shared mailbox**. In Git mode there is no
-server at all: each phone reads and writes small JSON files (model weights, sample counts, metrics, never raw
-sensor data) in a private repository through the
-[GitHub REST API "repository contents" endpoints](https://docs.github.com/en/rest/repos/contents).
-Aggregation (FedAvg) runs on whichever phone presses **Aggregate**, or on a laptop with
-`tools/aggregate_from_git.py`. Phones never need to be online at the same time.
+In Git mode there is no server: the phones exchange model weights through a GitHub repository, reading and
+writing small JSON files with the
+[GitHub REST API repository-contents endpoints](https://docs.github.com/en/rest/repos/contents).
+Phones never need to be online at the same time. (LAN mode, with the Python server instead, is in
+`Sources/README.md`.)
 
-### 1. Create a private repository
+### What the repository needs
 
-1. Sign in to GitHub and create a new repository
-   ([GitHub Docs: Creating a new repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository)).
-2. Set visibility to **Private**. The weights are model data; keep them private unless you are fine sharing them
-   ([GitHub Docs: Setting repository visibility](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)).
-3. Tick **Add a README file** so the repository has an initial commit and a `main` branch. The app syncs with
-   `main` by default (the branch can be changed on the Sync tab).
-4. Note the repository's `owner/name`, e.g. `your-user/phone-federation`. This is the value that replaces
-   the dummy `YOUR_GITHUB_USER/YOUR_SYNC_REPO`.
+- A **private** repository with a **`main`** branch that has at least one commit (e.g. created with a README).
+  It can be empty otherwise; the phones create `federation/` and `results/` on first use. We used the project
+  repository itself; the app only touches those two folders.
+- A **fine-grained personal access token** limited to that repository with **Contents: Read and write**
+  ([GitHub Docs: fine-grained tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token)).
+  Fine-grained tokens only reach repositories owned by the token's account or organization, so the simplest
+  setup is one token from the repository owner, entered on both phones.
 
-The repository can be empty apart from that README. The phones create `federation/` and `results/` on first
-use. You can also push the contents of `Sources/` to it if you want the code and the sync files in one place
-(that is how we ran it); the app only touches `federation/` and `results/`.
+### Connecting the phones
 
-### 2. Create a fine-grained personal access token
+1. **Home** → claim a slot on each phone (one Canada, one Peru, so the pair covers all six poses).
+2. **Sync** tab → mode **Git** → repository `owner/name` (a pasted GitHub URL also works) → branch `main` →
+   paste the token → **Test connection**. Success reads "Connected to owner/name@main (write access)".
+3. Each round: **1 Train from global** → **2 Send update** on both phones → **Aggregate round now** on one
+   phone → **3 Get new global** on both phones.
 
-1. GitHub → your profile picture → **Settings** → **Developer settings** → **Personal access tokens** →
-   **Fine-grained tokens** → **Generate new token**
-   ([GitHub Docs: Creating a fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token)).
-2. **Resource owner:** the account (or organization) that owns the sync repository.
-3. **Repository access:** *Only select repositories* → pick the sync repository only.
-4. **Repository permissions:** **Contents → Read and write**. (Metadata → Read-only is added automatically.)
-   No other permissions are needed
-   ([GitHub Docs: Permissions required for fine-grained tokens](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens)).
-5. Choose an expiration date, generate the token, and copy it. GitHub shows it only once.
+Instead of the in-app button, a round can be aggregated from a laptop clone of the repository with
+`python tools/aggregate_from_git.py --commit` (FedAvg for round latest+1, then commit and push).
 
-Fine-grained tokens can only target repositories owned by the token's account or by an organization it
-belongs to. The simplest setup for two people is therefore that the repository owner creates **one** token and
-it is entered on both phones. Alternatively, put the repository in a GitHub organization and let each member
-create their own token
-([GitHub Docs: Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)).
-If a teammate also needs to push from a laptop, invite them as a collaborator
-([GitHub Docs: Inviting collaborators to a personal repository](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-access-to-your-personal-repositories/inviting-collaborators-to-a-personal-repository)).
-
-Never commit the token. The project `.gitignore` already excludes `*.token`, `.env` and `github_token*` files.
-
-### 3. Connect each phone
-
-1. Install and open the app (see `Sources/README.md`).
-2. **Home** → claim a slot for this phone (e.g. Canada / Class on one phone, Peru / Class on the other).
-3. **Sync** tab → mode **Git** → enter the repository as `owner/name` (a pasted `https://github.com/...` URL is
-   also accepted) → branch `main` → paste the token → **Test connection**. A working setup reports
-   "Connected to owner/name@main (write access)".
-4. Run federated rounds from the Sync tab: **1 Train from global** → **2 Send update** on both phones →
-   **Aggregate round now** on one phone → **3 Get new global** on both phones. Repeat for more rounds.
-
-### 4. (Optional) Aggregate from a laptop instead of a phone
-
-```bash
-git clone https://github.com/<owner>/<name>.git
-cd <name>
-# copy Sources/tools and Sources/server into the clone if the sync repo does not already contain them
-git pull
-python tools/aggregate_from_git.py            # FedAvg for round latest+1, writes global.json + latest.json
-python tools/aggregate_from_git.py --commit   # ...and git add/commit/push the result
-```
-
-Cloning a private repository needs your normal Git credentials
-([GitHub Docs: Cloning a repository](https://docs.github.com/en/repositories/creating-and-cloning-repositories/cloning-a-repository)).
-
-### What appears in the sync repository
+### What the phones write to the repository
 
 ```
 federation/latest.json                        {"round": N}
