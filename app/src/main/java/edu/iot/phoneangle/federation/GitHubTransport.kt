@@ -213,7 +213,7 @@ class GitHubTransport(
         )
     }
 
-    /** Reads all identity-slot claims from results/bindings/*.json. */
+    /** Reads all identity-slot claims (the .json files under results/bindings/). */
     override fun fetchBindings(): List<SlotBinding> {
         requireConfigured()
         return listNames("results/bindings")
